@@ -2,20 +2,12 @@ import React from 'react'
 import { Routes, Route } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import Editor from './pages/Editor.jsx'
-import Tools from './pages/Tools.jsx'
-import MultiPageLayout from './pages/MultiPageLayout.jsx'
-import ImageToPdf from './pages/ImageToPdf.jsx'
 
 export default function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Editor />} />
-        <Route path="/editor" element={<Editor />} />
-        <Route path="/tools" element={<Tools />} />
-        <Route path="/tools/multi-page-layout" element={<MultiPageLayout />} />
-        <Route path="/tools/image-to-pdf" element={<ImageToPdf />} />
-        <Route path="/tools/:toolId" element={<Tools />} />
+        <Route path="*" element={<Editor />} />
       </Routes>
       <Toaster
         position="bottom-center"

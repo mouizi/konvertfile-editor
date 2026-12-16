@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react'
 import {
   MousePointer2, Type, Image, Pencil, Square, PenLine,
   Highlighter, EyeOff, Undo2, Redo2, ZoomIn, ZoomOut,
-  Download, Scan, Sparkles, Loader2, Bold, Italic, Underline,
-  PanelLeft, SlidersHorizontal
+  Download, Scan, Loader2, Bold, Italic, Underline,
+  PanelLeft, SlidersHorizontal, X
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { usePdfStore } from '../../store/pdfStore.js'
@@ -35,7 +35,7 @@ export default function EditorToolbar() {
   const {
     activeTool, setActiveTool, zoom, setZoom,
     file, editLayers, pageCount, fileName, pageBgs, blockBgs,
-    currentPage, addTextBlock,
+    currentPage, addTextBlock, reset,
     selectedElement, selectedElementPage,
     updateTextBlock, commitExtractedEdit,
     undoEdit, redoEdit,
@@ -43,10 +43,9 @@ export default function EditorToolbar() {
     setMobilePagesOpen, setMobilePropertiesOpen,
   } = usePdfStore()
 
-  const [ocrRunning,   setOcrRunning]   = useState(false)
-  const [ocrProgress,  setOcrProgress]  = useState(0)
+  const [ocrRunning, setOcrRunning] = useState(false)
+  const [ocrProgress, setOcrProgress] = useState(0)
 
-  // Mirror selected element's current formatting in the toolbar
   const sel = selectedElement
   const [fontFamily, setFontFamily] = useState('Arial')
   const [fontSize,   setFontSize]   = useState(12)
@@ -55,10 +54,8 @@ export default function EditorToolbar() {
   const [underline,  setUnderline]  = useState(false)
   const [color,      setColor]      = useState('#000000')
 
-  // Sync toolbar state when selection changes
   useEffect(() => {
     if (!sel) return
-    // Extract CSS font-family to a simple name for the dropdown
     const rawFamily = sel.fontFamily || 'Arial'
     const match = FONTS.find(f => rawFamily.toLowerCase().includes(f.toLowerCase()))
     setFontFamily(match || 'Arial')
@@ -69,12 +66,10 @@ export default function EditorToolbar() {
     setColor(sel.color || '#000000')
   }, [sel?.id, sel?.fontBold, sel?.fontItalic, sel?.fontSize, sel?.color])
 
-  // Apply a formatting update to the selected element
   const applyFormat = (updates) => {
     if (!sel || !selectedElementPage) return
 
     if (sel.isExtracted && !sel.isEdited) {
-      // Commit the extracted block first, then update
       commitExtractedEdit(selectedElementPage, sel, sel.str)
       updateTextBlock(selectedElementPage, `edited-${sel.id}`, updates)
     } else {
@@ -84,20 +79,19 @@ export default function EditorToolbar() {
 
   const handleFontFamily = (f) => {
     setFontFamily(f)
-    // Map display name to CSS stack
     const cssMap = {
-      'Arial':          'Arial, "Noto Sans", Helvetica, sans-serif',
-      'Helvetica':      'Helvetica, Arial, sans-serif',
-      'Times New Roman':'"Times New Roman", "Noto Serif", Times, serif',
-      'Georgia':        'Georgia, "Noto Serif", serif',
-      'Courier New':    '"Courier New", Courier, monospace',
-      'Verdana':        'Verdana, Arial, sans-serif',
-      'Tahoma':         'Tahoma, Arial, sans-serif',
-      'Trebuchet MS':   '"Trebuchet MS", Arial, sans-serif',
-      'Calibri':        'Calibri, Arial, sans-serif',
-      'Cambria':        'Cambria, Georgia, serif',
-      'Garamond':       'Garamond, Georgia, serif',
-      'Palatino':       '"Palatino Linotype", Georgia, serif',
+      'Arial':           'Arial, "Noto Sans", Helvetica, sans-serif',
+      'Helvetica':       'Helvetica, Arial, sans-serif',
+      'Times New Roman': '"Times New Roman", "Noto Serif", Times, serif',
+      'Georgia':         'Georgia, "Noto Serif", serif',
+      'Courier New':     '"Courier New", Courier, monospace',
+      'Verdana':         'Verdana, Arial, sans-serif',
+      'Tahoma':          'Tahoma, Arial, sans-serif',
+      'Trebuchet MS':    '"Trebuchet MS", Arial, sans-serif',
+      'Calibri':         'Calibri, Arial, sans-serif',
+      'Cambria':         'Cambria, Georgia, serif',
+      'Garamond':        'Garamond, Georgia, serif',
+      'Palatino':        '"Palatino Linotype", Georgia, serif',
     }
     applyFormat({ fontFamily: cssMap[f] || f, fontName: f })
   }
@@ -141,12 +135,17 @@ export default function EditorToolbar() {
     toast('Redone', { duration: 800 })
   }
 
+  const handleClosePdf = () => {
+    reset()
+    toast('PDF closed', { duration: 1000 })
+  }
+
   const handleExport = async () => {
     if (!file) { toast.error('No PDF loaded'); return }
     const tid = toast.loading('Exporting PDF...')
     try {
       const bytes = await exportPdf(file, editLayers, pageCount, pageBgs, blockBgs)
-      downloadBytes(bytes, `pdfzero-${fileName || 'edited.pdf'}`)
+      downloadBytes(bytes, `konvertfile-${fileName || 'edited.pdf'}`)
       toast.success('PDF downloaded!', { id: tid })
     } catch (e) {
       toast.error('Export failed: ' + e.message, { id: tid })
@@ -175,7 +174,6 @@ export default function EditorToolbar() {
 
   return (
     <div className={styles.toolbar}>
-      {/* Mobile-only: toggle the Pages drawer (hidden on desktop, panel is always visible there) */}
       <button
         className={`${styles.toolBtn} ${styles.mobileOnly} ${mobilePagesOpen ? styles.active : ''}`}
         onClick={() => setMobilePagesOpen(!mobilePagesOpen)}
@@ -185,9 +183,20 @@ export default function EditorToolbar() {
       </button>
 
       <DropZone compact />
+
+      {file && (
+        <button
+          className={styles.toolBtn}
+          onClick={handleClosePdf}
+          title="Close PDF"
+          aria-label="Close PDF"
+        >
+          <X size={15} />
+        </button>
+      )}
+
       <div className={styles.sep} />
 
-      {/* Drawing tools */}
       <div className={styles.toolGroup}>
         {TOOLS.map(({ id, icon: Icon, label }) => (
           <button key={id}
@@ -201,7 +210,6 @@ export default function EditorToolbar() {
 
       <div className={`${styles.sep} ${styles.desktopOnly}`} />
 
-      {/* Font family — hidden on mobile; use the Properties drawer instead (less crowding) */}
       <select
         className={`${styles.select} ${styles.desktopOnly}`}
         value={fontFamily}
@@ -213,7 +221,6 @@ export default function EditorToolbar() {
         {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
       </select>
 
-      {/* Font size */}
       <input
         type="number"
         className={`${styles.numInput} ${styles.desktopOnly}`}
@@ -225,31 +232,28 @@ export default function EditorToolbar() {
         aria-label="Font size"
       />
 
-      {/* Bold */}
       <button
         className={`${styles.fmtBtn} ${styles.desktopOnly} ${bold ? styles.fmtActive : ''}`}
         onClick={handleBold}
         disabled={!hasSelection}
-        title="Bold (affects export)"
+        title="Bold"
         aria-label="Bold"
         aria-pressed={bold}
       >
         <Bold size={14} />
       </button>
 
-      {/* Italic */}
       <button
         className={`${styles.fmtBtn} ${styles.desktopOnly} ${italic ? styles.fmtActive : ''}`}
         onClick={handleItalic}
         disabled={!hasSelection}
-        title="Italic (affects export)"
+        title="Italic"
         aria-label="Italic"
         aria-pressed={italic}
       >
         <Italic size={14} />
       </button>
 
-      {/* Underline — CSS only, marks in store */}
       <button
         className={`${styles.fmtBtn} ${styles.desktopOnly} ${underline ? styles.fmtActive : ''}`}
         onClick={handleUnderline}
@@ -263,7 +267,6 @@ export default function EditorToolbar() {
 
       <div className={`${styles.sep} ${styles.desktopOnly}`} />
 
-      {/* Color */}
       <input
         type="color"
         className={`${styles.colorPicker} ${styles.desktopOnly}`}
@@ -276,7 +279,6 @@ export default function EditorToolbar() {
 
       <div className={styles.sep} />
 
-      {/* Undo / Redo */}
       <button className={styles.toolBtn} onClick={handleUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
         <Undo2 size={15} />
       </button>
@@ -286,7 +288,6 @@ export default function EditorToolbar() {
 
       <div className={styles.sep} />
 
-      {/* Zoom */}
       <button className={styles.toolBtn} onClick={() => setZoom(zoom - 0.2)} title="Zoom out"><ZoomOut size={15} /></button>
       <span className={styles.zoomLabel}>{Math.round(zoom * 100)}%</span>
       <button className={styles.toolBtn} onClick={() => setZoom(zoom + 0.2)} title="Zoom in"><ZoomIn size={15} /></button>
@@ -304,15 +305,8 @@ export default function EditorToolbar() {
           : <><Scan size={13} /> OCR</>}
       </button>
 
-      <button className={styles.aiBtn} onClick={() => toast('AI font match — v1.1', { icon: '✨' })}>
-        <Sparkles size={13} /> AI fix
-      </button>
-
       <div className={styles.sep} />
 
-      <div className={styles.sep} />
-
-      {/* Mobile-only: toggle the Properties drawer */}
       <button
         className={`${styles.toolBtn} ${styles.mobileOnly} ${mobilePropertiesOpen ? styles.active : ''}`}
         onClick={() => setMobilePropertiesOpen(!mobilePropertiesOpen)}

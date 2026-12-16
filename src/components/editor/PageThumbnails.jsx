@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Plus, Trash2, RotateCcw, Copy, MoreVertical } from 'lucide-react'
+import { Plus, Trash2, RotateCcw, MoreVertical } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { usePdfStore } from '../../store/pdfStore.js'
 import { renderThumbnail } from '../../lib/pdfRenderer.js'
-import { rotatePdf, removePageFromPdf, addPageToPdf, downloadBytes } from '../../lib/pdfExporter.js'
+import { rotatePdf, removePageFromPdf, addPageToPdf } from '../../lib/pdfExporter.js'
 import styles from './PageThumbnails.module.css'
 
 export default function PageThumbnails() {
@@ -14,7 +14,7 @@ export default function PageThumbnails() {
 
   useEffect(() => {
     if (!file || !pageCount) return
-    // Render thumbnails at low scale
+    setThumbs({})
     for (let i = 1; i <= pageCount; i++) {
       renderThumbnail(i).then((dataUrl) => {
         setThumbs((prev) => ({ ...prev, [i]: dataUrl }))
@@ -44,11 +44,16 @@ export default function PageThumbnails() {
   }
 
   const handleDelete = async () => {
-    if (!file || !contextMenu || pageCount <= 1) return
+    if (!file || !contextMenu) return
+    if (pageCount <= 1) {
+      toast.error('Cannot delete the only page — click × next to Open PDF to close this file.')
+      closeMenu()
+      return
+    }
     try {
       const bytes = await removePageFromPdf(file, contextMenu.pageNum)
       setFile(bytes, fileName, bytes.byteLength)
-      if (currentPage > 1) setCurrentPage(currentPage - 1)
+      if (currentPage >= pageCount && currentPage > 1) setCurrentPage(currentPage - 1)
       toast.success('Page deleted')
     } catch { toast.error('Delete failed') }
     closeMenu()
@@ -57,8 +62,7 @@ export default function PageThumbnails() {
   const handleAddPage = async () => {
     if (!file) return
     try {
-      const pos = pageCount
-      const bytes = await addPageToPdf(file, pos)
+      const bytes = await addPageToPdf(file, pageCount)
       setFile(bytes, fileName, bytes.byteLength)
       toast.success('Blank page added')
     } catch { toast.error('Failed to add page') }
@@ -85,7 +89,6 @@ export default function PageThumbnails() {
               : <div className={`skeleton ${styles.thumbSkeleton}`} />
             }
             <span className={styles.pageNum}>{num}</span>
-            {/* Tap target for touch devices — right-click doesn't exist on mobile */}
             <button
               className={styles.kebabBtn}
               onClick={(e) => { e.stopPropagation(); setContextMenu({ x: e.clientX, y: e.clientY, pageNum: num }) }}
@@ -112,7 +115,6 @@ export default function PageThumbnails() {
           onClick={(e) => e.stopPropagation()}
         >
           <button onClick={handleRotate}><RotateCcw size={13} /> Rotate 90°</button>
-          <button onClick={() => { toast('Duplicate coming soon'); closeMenu() }}><Copy size={13} /> Duplicate</button>
           <div className={styles.ctxDivider} />
           <button onClick={handleDelete} className={styles.ctxDanger}><Trash2 size={13} /> Delete page</button>
         </div>
