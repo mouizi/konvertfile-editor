@@ -1,20 +1,16 @@
 import React from 'react'
 import { Routes, Route } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
-import { Analytics } from '@vercel/analytics/react'
-import Landing from './pages/Landing.jsx'
 import Editor from './pages/Editor.jsx'
 import Tools from './pages/Tools.jsx'
 import MultiPageLayout from './pages/MultiPageLayout.jsx'
 import ImageToPdf from './pages/ImageToPdf.jsx'
-import SEOLanding from './SEOLanding.jsx'
 
 export default function App() {
   return (
     <>
-      <SEOLanding />
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<Editor />} />
         <Route path="/editor" element={<Editor />} />
         <Route path="/tools" element={<Tools />} />
         <Route path="/tools/multi-page-layout" element={<MultiPageLayout />} />
@@ -36,7 +32,6 @@ export default function App() {
           error:   { iconTheme: { primary: '#e84545', secondary: '#1e1e22' } },
         }}
       />
-      <Analytics />
     </>
   )
 }
