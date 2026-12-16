@@ -1,5 +1,5 @@
 import React, { useEffect, useCallback, useState } from 'react'
-import { X } from 'lucide-react'
+import { X, ChevronLeft, ChevronRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { usePdfStore } from '../store/pdfStore.js'
 import { loadPdf, getPageBaseSize } from '../lib/pdfRenderer.js'
@@ -13,38 +13,29 @@ import styles from './Editor.module.css'
 
 export default function Editor() {
   const {
-    file, setPageCount, fileName, zoom, currentPage, setCurrentPage, pageCount,
+    file, setPageCount, fileName, currentPage, setCurrentPage, pageCount,
     mobilePagesOpen, mobilePropertiesOpen,
-    setMobilePagesOpen, closeMobilePanels,
-    setZoom,
+    closeMobilePanels, setZoom,
   } = usePdfStore()
-  // pdfReady gates PdfCanvas — only render after loadPdf() fully resolves
   const [pdfReady, setPdfReady] = useState(false)
 
   useEffect(() => {
     if (!file) { setPdfReady(false); return }
-    setPdfReady(false)  // reset so PdfCanvas remounts cleanly
+    setPdfReady(false)
 
     loadPdf(file)
       .then(async (doc) => {
         setPageCount(doc.numPages)
 
-        // On narrow screens, the default 100% zoom renders pages wider than
-        // the viewport, forcing horizontal scroll just to read a line of text.
-        // Auto-fit zoom to the available canvas width before the first paint
-        // so mobile users land on a comfortably-readable view immediately.
         if (window.innerWidth <= 768) {
           try {
             const { width } = await getPageBaseSize(1)
-            // .canvas has ~32px total horizontal padding (see Editor.module.css .wrapper)
             const available = window.innerWidth - 40
             const fitZoom = available / width
             setZoom(fitZoom)
-          } catch (_) { /* fall back to default zoom if measurement fails */ }
+          } catch (_) {}
         }
 
-        // Small rAF delay so React can flush the pageCount/zoom state
-        // before PdfCanvas triggers its first renderPage()
         requestAnimationFrame(() => {
           requestAnimationFrame(() => setPdfReady(true))
         })
@@ -54,10 +45,7 @@ export default function Editor() {
   }, [file, setPageCount])
 
   const handleKeyDown = useCallback((e) => {
-    // Don't steal keys while user is typing in a text block
     if (e.target.isContentEditable) return
-
-    // Page navigation
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       if (currentPage < pageCount) setCurrentPage(currentPage + 1)
     }
@@ -79,7 +67,6 @@ export default function Editor() {
       <div className={styles.workspace}>
         {file ? (
           <>
-            {/* Backdrop — tapping it closes whichever mobile drawer is open */}
             <div
               className={`${styles.backdrop} ${(mobilePagesOpen || mobilePropertiesOpen) ? styles.backdropShow : ''}`}
               onClick={closeMobilePanels}
@@ -97,7 +84,6 @@ export default function Editor() {
             </aside>
 
             <main className={styles.canvas}>
-              {/* Only mount PdfCanvas after loadPdf() has resolved */}
               {pdfReady && <PdfCanvas />}
               {!pdfReady && (
                 <div className={styles.loadingCanvas}>
@@ -134,7 +120,29 @@ export default function Editor() {
       {file && (
         <div className={styles.statusBar}>
           <span className={styles.statusFile}>📄 {fileName}</span>
-          <span className={styles.statusCenter}>Page {currentPage} of {pageCount}</span>
+
+          <div className={styles.statusCenter}>
+            <button
+              type="button"
+              className={styles.pageNavBtn}
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage(currentPage - 1)}
+              aria-label="Previous page"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <span>Page {currentPage} of {pageCount}</span>
+            <button
+              type="button"
+              className={styles.pageNavBtn}
+              disabled={currentPage >= pageCount}
+              onClick={() => setCurrentPage(currentPage + 1)}
+              aria-label="Next page"
+            >
+              <ChevronRight size={14} />
+            </button>
+          </div>
+
           <span className={styles.statusRight}>
             <span className={styles.privacyDot} />
             <span className={styles.statusRightText}>Processed locally — never uploaded</span>

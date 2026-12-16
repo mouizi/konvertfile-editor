@@ -103,7 +103,37 @@
 
 .statusFile { display: flex; align-items: center; gap: 5px; }
 
-.statusCenter { margin: 0 auto; font-family: var(--font-mono); color: var(--tx-4); }
+.statusCenter {
+  margin: 0 auto;
+  font-family: var(--font-mono);
+  color: var(--tx-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pageNavBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--brd-2);
+  background: var(--bg-card);
+  color: var(--tx-1);
+  cursor: pointer;
+}
+
+.pageNavBtn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pageNavBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
 
 .statusRight {
   margin-left: auto;
@@ -216,6 +246,7 @@
   .emptyState { padding: 20px; }
   .emptyTitle { font-size: 18px; text-align: center; }
   .statusRightText { display: none; }
-  .statusBar { padding: 5px 10px; gap: 8px; font-size: 10px; }
-  .statusFile { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .statusBar { padding: 6px 10px; gap: 8px; font-size: 11px; }
+  .statusFile { max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pageNavBtn { width: 32px; height: 32px; }
 }
