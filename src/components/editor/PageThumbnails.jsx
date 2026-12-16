@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Plus, Trash2, RotateCcw, MoreVertical } from 'lucide-react'
+import { Plus, Trash2, RotateCcw, MoreVertical, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { usePdfStore } from '../../store/pdfStore.js'
 import { renderThumbnail } from '../../lib/pdfRenderer.js'
-import { rotatePdf, removePageFromPdf, addPageToPdf } from '../../lib/pdfExporter.js'
+import { rotatePdf, removePageFromPdf, addPageToPdf, reorderPages } from '../../lib/pdfExporter.js'
 import styles from './PageThumbnails.module.css'
 
 export default function PageThumbnails() {
@@ -32,6 +32,49 @@ export default function PageThumbnails() {
   }
 
   const closeMenu = () => setContextMenu(null)
+
+  const movePageTo = async (fromPage, toPage) => {
+    if (!file || pageCount < 2) return
+    if (toPage < 1 || toPage > pageCount || fromPage === toPage) return
+    try {
+      const order = Array.from({ length: pageCount }, (_, i) => i + 1)
+      const [moved] = order.splice(fromPage - 1, 1)
+      order.splice(toPage - 1, 0, moved)
+
+      const bytes = await reorderPages(file, order)
+      setFile(bytes, fileName, bytes.byteLength)
+      setCurrentPage(toPage)
+      toast.success(`Moved page ${fromPage} → position ${toPage}`)
+    } catch {
+      toast.error('Failed to move page')
+    }
+  }
+
+  const handleMoveUp = async () => {
+    if (!contextMenu || contextMenu.pageNum <= 1) return
+    await movePageTo(contextMenu.pageNum, contextMenu.pageNum - 1)
+    closeMenu()
+  }
+
+  const handleMoveDown = async () => {
+    if (!contextMenu || contextMenu.pageNum >= pageCount) return
+    await movePageTo(contextMenu.pageNum, contextMenu.pageNum + 1)
+    closeMenu()
+  }
+
+  const handleMoveToNumber = async () => {
+    if (!contextMenu || pageCount < 2) return
+    const fromPage = contextMenu.pageNum
+    closeMenu()
+    const input = window.prompt(`Move Page ${fromPage} to which position? (1–${pageCount})`, String(fromPage))
+    if (!input) return
+    const target = parseInt(input.trim(), 10)
+    if (isNaN(target) || target < 1 || target > pageCount) {
+      toast.error(`Enter a number between 1 and ${pageCount}`)
+      return
+    }
+    await movePageTo(fromPage, target)
+  }
 
   const handleRotate = async () => {
     if (!file || !contextMenu) return
@@ -109,11 +152,20 @@ export default function PageThumbnails() {
         <div
           className={styles.ctxMenu}
           style={{
-            top: Math.max(8, contextMenu.y - 60),
-            left: Math.min(Math.max(8, contextMenu.x - 180), window.innerWidth - 188),
+            top: Math.max(8, Math.min(contextMenu.y - 60, window.innerHeight - 230)),
+            left: Math.min(Math.max(8, contextMenu.x - 160), window.innerWidth - 195),
           }}
           onClick={(e) => e.stopPropagation()}
         >
+          {contextMenu.pageNum > 1 && (
+            <button onClick={handleMoveUp}><ArrowUp size={13} /> Move up</button>
+          )}
+          {contextMenu.pageNum < pageCount && (
+            <button onClick={handleMoveDown}><ArrowDown size={13} /> Move down</button>
+          )}
+          {pageCount > 1 && (
+            <button onClick={handleMoveToNumber}><ArrowUpDown size={13} /> Move to page #...</button>
+          )}
           <button onClick={handleRotate}><RotateCcw size={13} /> Rotate 90°</button>
           <div className={styles.ctxDivider} />
           <button onClick={handleDelete} className={styles.ctxDanger}><Trash2 size={13} /> Delete page</button>

@@ -3,12 +3,12 @@ import {
   MousePointer2, Type, Image, Pencil, Square, PenLine,
   Highlighter, EyeOff, Undo2, Redo2, ZoomIn, ZoomOut,
   Download, Scan, Loader2, Bold, Italic, Underline,
-  PanelLeft, SlidersHorizontal, X
+  PanelLeft, SlidersHorizontal, X, Search
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { usePdfStore } from '../../store/pdfStore.js'
 import { exportPdf, downloadBytes } from '../../lib/pdfExporter.js'
-import { renderPage } from '../../lib/pdfRenderer.js'
+import { renderPage, extractTextItems } from '../../lib/pdfRenderer.js'
 import { ocrCanvas } from '../../lib/ocrEngine.js'
 import DropZone from '../ui/DropZone.jsx'
 import ShortcutsHelp from './ShortcutsHelp.jsx'
@@ -31,6 +31,10 @@ const FONTS = [
   'Calibri', 'Cambria', 'Garamond', 'Palatino',
 ]
 
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 export default function EditorToolbar() {
   const {
     activeTool, setActiveTool, zoom, setZoom,
@@ -45,6 +49,13 @@ export default function EditorToolbar() {
 
   const [ocrRunning, setOcrRunning] = useState(false)
   const [ocrProgress, setOcrProgress] = useState(0)
+
+  // Find & Replace state
+  const [replaceOpen, setReplaceOpen] = useState(false)
+  const [findText, setFindText] = useState('')
+  const [replaceText, setReplaceText] = useState('')
+  const [matchCase, setMatchCase] = useState(false)
+  const [replacing, setReplacing] = useState(false)
 
   const sel = selectedElement
   const [fontFamily, setFontFamily] = useState('Arial')
@@ -66,9 +77,20 @@ export default function EditorToolbar() {
     setColor(sel.color || '#000000')
   }, [sel?.id, sel?.fontBold, sel?.fontItalic, sel?.fontSize, sel?.color])
 
+  // Ctrl+H shortcut opens Find & Replace
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h' && file) {
+        e.preventDefault()
+        setReplaceOpen(v => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [file])
+
   const applyFormat = (updates) => {
     if (!sel || !selectedElementPage) return
-
     if (sel.isExtracted && !sel.isEdited) {
       commitExtractedEdit(selectedElementPage, sel, sel.str)
       updateTextBlock(selectedElementPage, `edited-${sel.id}`, updates)
@@ -102,42 +124,71 @@ export default function EditorToolbar() {
     applyFormat({ fontSize: n })
   }
 
-  const handleBold = () => {
-    const next = !bold
-    setBold(next)
-    applyFormat({ fontBold: next })
-  }
+  const handleBold = () => { const next = !bold; setBold(next); applyFormat({ fontBold: next }) }
+  const handleItalic = () => { const next = !italic; setItalic(next); applyFormat({ fontItalic: next }) }
+  const handleUnderline = () => { const next = !underline; setUnderline(next); applyFormat({ fontUnderline: next }) }
+  const handleColor = (v) => { setColor(v); applyFormat({ color: v }) }
 
-  const handleItalic = () => {
-    const next = !italic
-    setItalic(next)
-    applyFormat({ fontItalic: next })
-  }
-
-  const handleUnderline = () => {
-    const next = !underline
-    setUnderline(next)
-    applyFormat({ fontUnderline: next })
-  }
-
-  const handleColor = (v) => {
-    setColor(v)
-    applyFormat({ color: v })
-  }
-
-  const handleUndo = () => {
-    if (!undoEdit()) { toast('Nothing to undo'); return }
-    toast('Undone', { duration: 800 })
-  }
-
-  const handleRedo = () => {
-    if (!redoEdit()) { toast('Nothing to redo'); return }
-    toast('Redone', { duration: 800 })
-  }
+  const handleUndo = () => { if (!undoEdit()) { toast('Nothing to undo'); return } toast('Undone', { duration: 800 }) }
+  const handleRedo = () => { if (!redoEdit()) { toast('Nothing to redo'); return } toast('Redone', { duration: 800 }) }
 
   const handleClosePdf = () => {
     reset()
+    setReplaceOpen(false)
     toast('PDF closed', { duration: 1000 })
+  }
+
+  const handleReplaceAll = async (e) => {
+    e.preventDefault()
+    if (!file || !findText) return
+    setReplacing(true)
+
+    try {
+      const regex = new RegExp(escapeRegExp(findText), matchCase ? 'g' : 'gi')
+      let count = 0
+
+      for (let p = 1; p <= pageCount; p++) {
+        const layer = editLayers[p]
+        const editedOriginalIds = new Set(
+          (layer?.texts || []).filter(t => t.isEdited && t.originalId).map(t => t.originalId)
+        )
+
+        // 1. Replace inside any already-edited or user-added blocks on page p
+        for (const block of (layer?.texts || [])) {
+          if (!block.str) continue
+          regex.lastIndex = 0
+          if (regex.test(block.str)) {
+            regex.lastIndex = 0
+            const nextStr = block.str.replace(regex, replaceText)
+            updateTextBlock(p, block.id, { str: nextStr })
+            count++
+          }
+        }
+
+        // 2. Replace inside original untouched PDF text blocks on page p
+        const extracted = await extractTextItems(p)
+        for (const block of extracted) {
+          if (editedOriginalIds.has(block.id) || !block.str) continue
+          regex.lastIndex = 0
+          if (regex.test(block.str)) {
+            regex.lastIndex = 0
+            const nextStr = block.str.replace(regex, replaceText)
+            commitExtractedEdit(p, block, nextStr)
+            count++
+          }
+        }
+      }
+
+      if (count === 0) {
+        toast.error(`No matches found for "${findText}"`)
+      } else {
+        toast.success(`Replaced ${count} match${count > 1 ? 'es' : ''}`)
+      }
+    } catch (err) {
+      toast.error('Replace failed: ' + err.message)
+    } finally {
+      setReplacing(false)
+    }
   }
 
   const handleExport = async () => {
@@ -173,151 +224,252 @@ export default function EditorToolbar() {
   const hasSelection = !!sel
 
   return (
-    <div className={styles.toolbar}>
-      <button
-        className={`${styles.toolBtn} ${styles.mobileOnly} ${mobilePagesOpen ? styles.active : ''}`}
-        onClick={() => setMobilePagesOpen(!mobilePagesOpen)}
-        title="Pages" aria-label="Toggle pages panel"
-      >
-        <PanelLeft size={16} />
-      </button>
-
-      <DropZone compact />
-
-      {file && (
+    <>
+      <div className={styles.toolbar}>
         <button
-          className={styles.toolBtn}
-          onClick={handleClosePdf}
-          title="Close PDF"
-          aria-label="Close PDF"
+          className={`${styles.toolBtn} ${styles.mobileOnly} ${mobilePagesOpen ? styles.active : ''}`}
+          onClick={() => setMobilePagesOpen(!mobilePagesOpen)}
+          title="Pages" aria-label="Toggle pages panel"
         >
-          <X size={15} />
+          <PanelLeft size={16} />
         </button>
-      )}
 
-      <div className={styles.sep} />
+        <DropZone compact />
 
-      <div className={styles.toolGroup}>
-        {TOOLS.map(({ id, icon: Icon, label }) => (
-          <button key={id}
-            className={`${styles.toolBtn} ${activeTool === id ? styles.active : ''}`}
-            onClick={() => setActiveTool(id)} title={label} aria-label={label}
+        {file && (
+          <button
+            className={styles.toolBtn}
+            onClick={handleClosePdf}
+            title="Close PDF"
+            aria-label="Close PDF"
           >
-            <Icon size={15} />
+            <X size={15} />
           </button>
-        ))}
+        )}
+
+        <div className={styles.sep} />
+
+        <div className={styles.toolGroup}>
+          {TOOLS.map(({ id, icon: Icon, label }) => (
+            <button key={id}
+              className={`${styles.toolBtn} ${activeTool === id ? styles.active : ''}`}
+              onClick={() => setActiveTool(id)} title={label} aria-label={label}
+            >
+              <Icon size={15} />
+            </button>
+          ))}
+        </div>
+
+        <div className={`${styles.sep} ${styles.desktopOnly}`} />
+
+        <select
+          className={`${styles.select} ${styles.desktopOnly}`}
+          value={fontFamily}
+          onChange={e => handleFontFamily(e.target.value)}
+          disabled={!hasSelection}
+          title="Font family"
+          aria-label="Font family"
+        >
+          {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
+        </select>
+
+        <input
+          type="number"
+          className={`${styles.numInput} ${styles.desktopOnly}`}
+          value={fontSize}
+          min={4} max={200}
+          disabled={!hasSelection}
+          onChange={e => handleFontSize(e.target.value)}
+          title="Font size"
+          aria-label="Font size"
+        />
+
+        <button
+          className={`${styles.fmtBtn} ${styles.desktopOnly} ${bold ? styles.fmtActive : ''}`}
+          onClick={handleBold}
+          disabled={!hasSelection}
+          title="Bold"
+          aria-label="Bold"
+          aria-pressed={bold}
+        >
+          <Bold size={14} />
+        </button>
+
+        <button
+          className={`${styles.fmtBtn} ${styles.desktopOnly} ${italic ? styles.fmtActive : ''}`}
+          onClick={handleItalic}
+          disabled={!hasSelection}
+          title="Italic"
+          aria-label="Italic"
+          aria-pressed={italic}
+        >
+          <Italic size={14} />
+        </button>
+
+        <button
+          className={`${styles.fmtBtn} ${styles.desktopOnly} ${underline ? styles.fmtActive : ''}`}
+          onClick={handleUnderline}
+          disabled={!hasSelection}
+          title="Underline"
+          aria-label="Underline"
+          aria-pressed={underline}
+        >
+          <Underline size={14} />
+        </button>
+
+        <div className={`${styles.sep} ${styles.desktopOnly}`} />
+
+        <input
+          type="color"
+          className={`${styles.colorPicker} ${styles.desktopOnly}`}
+          value={color}
+          disabled={!hasSelection}
+          onChange={e => handleColor(e.target.value)}
+          title="Text color"
+          aria-label="Text color"
+        />
+
+        <div className={styles.sep} />
+
+        <button className={styles.toolBtn} onClick={handleUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+          <Undo2 size={15} />
+        </button>
+        <button className={styles.toolBtn} onClick={handleRedo} title="Redo (Ctrl+Y)" aria-label="Redo">
+          <Redo2 size={15} />
+        </button>
+
+        <div className={styles.sep} />
+
+        <button className={styles.toolBtn} onClick={() => setZoom(zoom - 0.2)} title="Zoom out"><ZoomOut size={15} /></button>
+        <span className={styles.zoomLabel}>{Math.round(zoom * 100)}%</span>
+        <button className={styles.toolBtn} onClick={() => setZoom(zoom + 0.2)} title="Zoom in"><ZoomIn size={15} /></button>
+
+        <ShortcutsHelp />
+
+        <div className={styles.spacer} />
+
+        <button
+          className={`${styles.aiBtn} ${replaceOpen ? styles.aiBtnActive : ''}`}
+          onClick={() => setReplaceOpen(v => !v)}
+          disabled={!file}
+          title="Find & Replace text (Ctrl+H)"
+        >
+          <Search size={13} /> Replace
+        </button>
+
+        <button
+          className={`${styles.aiBtn} ${ocrRunning ? styles.aiBtnActive : ''}`}
+          onClick={handleOcr} disabled={ocrRunning || !file}
+        >
+          {ocrRunning
+            ? <><Loader2 size={13} className={styles.spin} /> OCR {ocrProgress}%</>
+            : <><Scan size={13} /> OCR</>}
+        </button>
+
+        <div className={styles.sep} />
+
+        <button
+          className={`${styles.toolBtn} ${styles.mobileOnly} ${mobilePropertiesOpen ? styles.active : ''}`}
+          onClick={() => setMobilePropertiesOpen(!mobilePropertiesOpen)}
+          title="Properties" aria-label="Toggle properties panel"
+        >
+          <SlidersHorizontal size={16} />
+        </button>
+
+        <button className={styles.exportBtn} onClick={handleExport} disabled={!file}>
+          <Download size={14} /> Download PDF
+        </button>
       </div>
 
-      <div className={`${styles.sep} ${styles.desktopOnly}`} />
-
-      <select
-        className={`${styles.select} ${styles.desktopOnly}`}
-        value={fontFamily}
-        onChange={e => handleFontFamily(e.target.value)}
-        disabled={!hasSelection}
-        title="Font family"
-        aria-label="Font family"
-      >
-        {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
-      </select>
-
-      <input
-        type="number"
-        className={`${styles.numInput} ${styles.desktopOnly}`}
-        value={fontSize}
-        min={4} max={200}
-        disabled={!hasSelection}
-        onChange={e => handleFontSize(e.target.value)}
-        title="Font size"
-        aria-label="Font size"
-      />
-
-      <button
-        className={`${styles.fmtBtn} ${styles.desktopOnly} ${bold ? styles.fmtActive : ''}`}
-        onClick={handleBold}
-        disabled={!hasSelection}
-        title="Bold"
-        aria-label="Bold"
-        aria-pressed={bold}
-      >
-        <Bold size={14} />
-      </button>
-
-      <button
-        className={`${styles.fmtBtn} ${styles.desktopOnly} ${italic ? styles.fmtActive : ''}`}
-        onClick={handleItalic}
-        disabled={!hasSelection}
-        title="Italic"
-        aria-label="Italic"
-        aria-pressed={italic}
-      >
-        <Italic size={14} />
-      </button>
-
-      <button
-        className={`${styles.fmtBtn} ${styles.desktopOnly} ${underline ? styles.fmtActive : ''}`}
-        onClick={handleUnderline}
-        disabled={!hasSelection}
-        title="Underline"
-        aria-label="Underline"
-        aria-pressed={underline}
-      >
-        <Underline size={14} />
-      </button>
-
-      <div className={`${styles.sep} ${styles.desktopOnly}`} />
-
-      <input
-        type="color"
-        className={`${styles.colorPicker} ${styles.desktopOnly}`}
-        value={color}
-        disabled={!hasSelection}
-        onChange={e => handleColor(e.target.value)}
-        title="Text color"
-        aria-label="Text color"
-      />
-
-      <div className={styles.sep} />
-
-      <button className={styles.toolBtn} onClick={handleUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
-        <Undo2 size={15} />
-      </button>
-      <button className={styles.toolBtn} onClick={handleRedo} title="Redo (Ctrl+Y)" aria-label="Redo">
-        <Redo2 size={15} />
-      </button>
-
-      <div className={styles.sep} />
-
-      <button className={styles.toolBtn} onClick={() => setZoom(zoom - 0.2)} title="Zoom out"><ZoomOut size={15} /></button>
-      <span className={styles.zoomLabel}>{Math.round(zoom * 100)}%</span>
-      <button className={styles.toolBtn} onClick={() => setZoom(zoom + 0.2)} title="Zoom in"><ZoomIn size={15} /></button>
-
-      <ShortcutsHelp />
-
-      <div className={styles.spacer} />
-
-      <button
-        className={`${styles.aiBtn} ${ocrRunning ? styles.aiBtnActive : ''}`}
-        onClick={handleOcr} disabled={ocrRunning || !file}
-      >
-        {ocrRunning
-          ? <><Loader2 size={13} className={styles.spin} /> OCR {ocrProgress}%</>
-          : <><Scan size={13} /> OCR</>}
-      </button>
-
-      <div className={styles.sep} />
-
-      <button
-        className={`${styles.toolBtn} ${styles.mobileOnly} ${mobilePropertiesOpen ? styles.active : ''}`}
-        onClick={() => setMobilePropertiesOpen(!mobilePropertiesOpen)}
-        title="Properties" aria-label="Toggle properties panel"
-      >
-        <SlidersHorizontal size={16} />
-      </button>
-
-      <button className={styles.exportBtn} onClick={handleExport} disabled={!file}>
-        <Download size={14} /> Download PDF
-      </button>
-    </div>
+      {/* Find & Replace Bar */}
+      {replaceOpen && file && (
+        <form
+          onSubmit={handleReplaceAll}
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 16px',
+            background: '#fafafa',
+            borderBottom: '1px solid #e4e4e7',
+            fontSize: 13,
+          }}
+        >
+          <input
+            type="text"
+            value={findText}
+            onChange={(e) => setFindText(e.target.value)}
+            placeholder="Find text..."
+            autoFocus
+            style={{
+              height: 32,
+              padding: '0 10px',
+              borderRadius: 6,
+              border: '1px solid #d4d4d8',
+              background: '#ffffff',
+              color: '#18181b',
+              fontSize: 13,
+              minWidth: 160,
+            }}
+          />
+          <input
+            type="text"
+            value={replaceText}
+            onChange={(e) => setReplaceText(e.target.value)}
+            placeholder="Replace with (leave empty to delete)..."
+            style={{
+              height: 32,
+              padding: '0 10px',
+              borderRadius: 6,
+              border: '1px solid #d4d4d8',
+              background: '#ffffff',
+              color: '#18181b',
+              fontSize: 13,
+              minWidth: 190,
+            }}
+          />
+          <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#52525b', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={matchCase}
+              onChange={(e) => setMatchCase(e.target.checked)}
+              style={{ accentColor: '#EA580C' }}
+            />
+            Match case
+          </label>
+          <button
+            type="submit"
+            disabled={replacing || !findText}
+            style={{
+              height: 32,
+              padding: '0 14px',
+              borderRadius: 6,
+              background: '#EA580C',
+              color: '#ffffff',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              opacity: replacing || !findText ? 0.5 : 1,
+            }}
+          >
+            {replacing ? 'Replacing...' : 'Replace All'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setReplaceOpen(false)}
+            style={{
+              marginLeft: 'auto',
+              color: '#71717a',
+              padding: 4,
+              cursor: 'pointer',
+            }}
+            aria-label="Close Find and Replace"
+          >
+            <X size={15} />
+          </button>
+        </form>
+      )}
+    </>
   )
 }
