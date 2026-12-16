@@ -1,4 +1,4 @@
-/* PDFZero — Design System */
+/* KonvertFile Editor — Light + Burnt Orange Design System */
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -9,62 +9,62 @@
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-mono: 'DM Mono', monospace;
 
-  /* Core palette — dark ink theme */
-  --ink-950: #0d0d0f;
-  --ink-900: #161618;
-  --ink-800: #1e1e22;
-  --ink-700: #2a2a2f;
-  --ink-600: #38383f;
-  --ink-500: #52525c;
-  --ink-400: #70707d;
-  --ink-300: #a0a0ac;
-  --ink-200: #c8c8d0;
-  --ink-100: #e8e8ec;
-  --ink-50:  #f5f5f7;
-  --ink-0:   #ffffff;
+  /* Core palette — clean light zinc/stone theme */
+  --ink-950: #F5F5F3;
+  --ink-900: #FFFFFF;
+  --ink-800: #FFFFFF;
+  --ink-700: #F4F4F5;
+  --ink-600: #E4E4E7;
+  --ink-500: #A1A1AA;
+  --ink-400: #71717A;
+  --ink-300: #52525B;
+  --ink-200: #3F3F46;
+  --ink-100: #27272A;
+  --ink-50:  #18181B;
+  --ink-0:   #FFFFFF;
 
-  /* Accent — electric vermillion */
-  --accent:     #e84545;
-  --accent-dim: #c93a3a;
-  --accent-bg:  rgba(232, 69, 69, 0.08);
-  --accent-bg2: rgba(232, 69, 69, 0.15);
+  /* Accent — KonvertFile Burnt Orange */
+  --accent:     #EA580C;
+  --accent-dim: #C2410C;
+  --accent-bg:  rgba(234, 88, 12, 0.08);
+  --accent-bg2: rgba(234, 88, 12, 0.15);
 
   /* Blue for info/selection */
-  --blue:    #3b82f6;
-  --blue-bg: rgba(59, 130, 246, 0.08);
-  --blue-dim:#2563eb;
+  --blue:    #2563EB;
+  --blue-bg: rgba(37, 99, 235, 0.08);
+  --blue-dim:#1D4ED8;
 
   /* Green for success */
-  --green:    #10b981;
-  --green-bg: rgba(16, 185, 129, 0.08);
+  --green:    #059669;
+  --green-bg: rgba(5, 150, 105, 0.08);
 
   /* Amber for warning */
-  --amber:    #f59e0b;
-  --amber-bg: rgba(245, 158, 11, 0.1);
+  --amber:    #D97706;
+  --amber-bg: rgba(217, 119, 6, 0.1);
 
   /* Surfaces */
-  --bg-app:    var(--ink-950);
-  --bg-nav:    var(--ink-900);
-  --bg-panel:  var(--ink-800);
-  --bg-card:   var(--ink-700);
-  --bg-hover:  var(--ink-600);
-  --bg-canvas: #1a1a20;
+  --bg-app:    #F5F5F3;
+  --bg-nav:    #FFFFFF;
+  --bg-panel:  #FFFFFF;
+  --bg-card:   #F4F4F5;
+  --bg-hover:  #E4E4E7;
+  --bg-canvas: #ECECE8;
 
   /* Borders */
-  --brd:   rgba(255,255,255,0.07);
-  --brd-2: rgba(255,255,255,0.12);
-  --brd-3: rgba(255,255,255,0.18);
+  --brd:   #E4E4E7;
+  --brd-2: #D4D4D8;
+  --brd-3: #A1A1AA;
 
   /* Text */
-  --tx-1: #f0f0f4;
-  --tx-2: #a0a0ac;
-  --tx-3: #60606c;
-  --tx-4: #404048;
+  --tx-1: #18181B;
+  --tx-2: #52525B;
+  --tx-3: #71717A;
+  --tx-4: #A1A1AA;
 
   /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
-  --shadow-md: 0 4px 16px rgba(0,0,0,0.5);
-  --shadow-lg: 0 8px 32px rgba(0,0,0,0.6);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.10);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
 
   /* Radius */
   --r-sm: 6px;
@@ -90,22 +90,17 @@ html, body, #root {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--ink-600); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: var(--ink-500); }
+::-webkit-scrollbar-thumb { background: #D4D4D8; border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: #A1A1AA; }
 
-/* Selection */
-::selection { background: rgba(232, 69, 69, 0.3); color: var(--tx-1); }
+::selection { background: rgba(234, 88, 12, 0.2); color: var(--tx-1); }
 
-/* Buttons reset */
 button { font-family: var(--font-sans); cursor: pointer; border: none; background: none; }
 
-/* Focus */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
 
-/* Animations */
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
@@ -118,13 +113,11 @@ button { font-family: var(--font-sans); cursor: pointer; border: none; backgroun
 .animate-in { animation: fadeIn var(--t-slow) var(--ease) both; }
 .animate-up { animation: slideUp var(--t-slow) var(--ease) both; }
 
-/* Utility classes */
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
 
-/* Skeleton loader */
 .skeleton {
-  background: linear-gradient(90deg, var(--ink-700) 25%, var(--ink-600) 50%, var(--ink-700) 75%);
+  background: linear-gradient(90deg, #F4F4F5 25%, #E4E4E7 50%, #F4F4F5 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
   border-radius: var(--r-sm);

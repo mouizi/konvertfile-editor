@@ -21,15 +21,16 @@ export default function App() {
         position="bottom-center"
         toastOptions={{
           style: {
-            background: '#1e1e22',
-            color: '#f0f0f4',
-            border: '1px solid rgba(255,255,255,0.1)',
+            background: '#ffffff',
+            color: '#18181b',
+            border: '1px solid #e4e4e7',
             fontFamily: "'DM Sans', sans-serif",
             fontSize: '13px',
             borderRadius: '8px',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
           },
-          success: { iconTheme: { primary: '#10b981', secondary: '#1e1e22' } },
-          error:   { iconTheme: { primary: '#e84545', secondary: '#1e1e22' } },
+          success: { iconTheme: { primary: '#059669', secondary: '#ffffff' } },
+          error:   { iconTheme: { primary: '#ea580c', secondary: '#ffffff' } },
         }}
       />
     </>
