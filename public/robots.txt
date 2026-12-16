@@ -1,4 +1,14 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://pdfzero-editor.vercel.app/sitemap.xml
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /

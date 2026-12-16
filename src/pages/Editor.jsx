@@ -11,6 +11,25 @@ import PropertiesPanel from '../components/editor/PropertiesPanel.jsx'
 import DropZone from '../components/ui/DropZone.jsx'
 import styles from './Editor.module.css'
 
+const FAQS = [
+  {
+    q: 'Is KonvertFile PDF Editor really free with no watermarks?',
+    a: 'Yes. You can edit existing PDF text, find and replace words, reorder or delete pages, run OCR, and download your finished PDF for free with zero watermarks or credit card trials.',
+  },
+  {
+    q: 'Are my PDFs uploaded to a server?',
+    a: 'No. All PDF parsing, text editing, OCR, and exporting happen 100% locally inside your browser. Confidential contracts and IDs never leave your device.',
+  },
+  {
+    q: 'Can I edit existing text inside a PDF like Word?',
+    a: 'Yes. Click any text block inside the PDF, double-click to rewrite it, or use the Replace button (Ctrl+H) to find and replace text across all pages while preserving font size and style.',
+  },
+  {
+    q: 'Does it work on mobile phones?',
+    a: 'Yes. You can view, edit, zoom, and flip through PDF pages using the bottom ‹ / › buttons on both mobile and desktop browsers.',
+  },
+]
+
 export default function Editor() {
   const {
     file, setPageCount, fileName, currentPage, setCurrentPage, pageCount,
@@ -60,8 +79,8 @@ export default function Editor() {
   }, [handleKeyDown])
 
   return (
-    <div className={styles.page}>
-      <Navbar variant="app" />
+    <div className={`${styles.page} ${file ? styles.pageEditing : ''}`}>
+      <Navbar />
       <EditorToolbar />
 
       <div className={styles.workspace}>
@@ -107,11 +126,78 @@ export default function Editor() {
         ) : (
           <div className={styles.emptyState}>
             <div className={styles.emptyContent}>
-              <h2 className={styles.emptyTitle}>Open a PDF to start editing</h2>
+              <h1 className={styles.emptyTitle}>Free In-Place PDF Text Editor</h1>
               <p className={styles.emptySub}>
-                Files are processed entirely in your browser — never uploaded anywhere.
+                Click existing PDF text to edit it like Word, find &amp; replace, reorder pages, or redact — processed 100% in your browser.
               </p>
               <DropZone />
+            </div>
+
+            {/* Visible SEO, Comparison & FAQs (only shown before a PDF is opened) */}
+            <div className={styles.seoWrap}>
+              <section className={styles.seoCard}>
+                <h2>How can I edit existing text in a PDF without paying?</h2>
+                <p>
+                  KonvertFile PDF Editor runs completely inside your browser, detecting embedded PDF fonts and sizes so you can double-click any existing line to rewrite or delete it, use Find &amp; Replace across all pages, reorder pages, or run local OCR—with zero watermarks, zero uploads, and no credit card required.
+                </p>
+              </section>
+
+              <section className={styles.seoTableWrap}>
+                <div className={styles.seoTableHeader}>KonvertFile PDF Editor vs. Paid PDF Editors</div>
+                <table className={styles.seoTable}>
+                  <thead>
+                    <tr>
+                      <th>Feature</th>
+                      <th>KonvertFile Editor</th>
+                      <th>Paid PDF Sites</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Edit Existing PDF Text</td>
+                      <td className={styles.good}>Free (Unlimited)</td>
+                      <td>Paywalled / Trial Trap</td>
+                    </tr>
+                    <tr>
+                      <td>File Privacy</td>
+                      <td className={styles.good}>0 bytes uploaded (Local)</td>
+                      <td>Uploaded to cloud servers</td>
+                    </tr>
+                    <tr>
+                      <td>Watermarks &amp; Signup</td>
+                      <td className={styles.good}>None</td>
+                      <td>Required or watermarked</td>
+                    </tr>
+                    <tr>
+                      <td>Find &amp; Replace / Reorder / OCR</td>
+                      <td className={styles.good}>Included Free</td>
+                      <td>Pro subscription only</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+
+              <section className={styles.faqSection}>
+                <h2>Frequently Asked Questions</h2>
+                <div className={styles.faqList}>
+                  {FAQS.map((item) => (
+                    <div key={item.q} className={styles.faqItem}>
+                      <h3>{item.q}</h3>
+                      <p>{item.a}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <footer className={styles.seoFooter}>
+                <span>KonvertFile · 100% browser-local PDF tools</span>
+                <div className={styles.seoFooterLinks}>
+                  <a href="https://konvertfile.com">All Converters</a>
+                  <a href="https://konvertfile.com/en/compress-pdf">Compress PDF</a>
+                  <a href="https://konvertfile.com/en/merge-pdf">Merge PDF</a>
+                  <a href="https://konvertfile.com/privacy">Privacy</a>
+                </div>
+              </footer>
             </div>
           </div>
         )}
