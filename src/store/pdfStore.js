@@ -12,7 +12,6 @@ const pushHistory = (s) => ({
   historyFuture: [],
 })
 
-// ── sessionStorage persistence: survives viewport resize / component remount ──
 const SESSION_KEY = 'pdfzero_pdf_bytes'
 
 function _saveBytesToSession(arrayBuffer) {
@@ -25,7 +24,7 @@ function _saveBytesToSession(arrayBuffer) {
     }
     sessionStorage.setItem(SESSION_KEY, btoa(binary))
   } catch (e) {
-    console.warn('[PdfZero] sessionStorage save failed:', e)
+    console.warn('[KonvertFile] sessionStorage save failed:', e)
   }
 }
 
@@ -38,7 +37,7 @@ function _loadBytesFromSession() {
     for (let i = 0; i < binary.length; i++) uint8[i] = binary.charCodeAt(i)
     return uint8.buffer
   } catch (e) {
-    console.warn('[PdfZero] sessionStorage restore failed:', e)
+    console.warn('[KonvertFile] sessionStorage restore failed:', e)
     return null
   }
 }
@@ -55,10 +54,7 @@ export const usePdfStore = create((set, get) => ({
   currentPage: 1,
   zoom: 1.0,
 
-  // editLayers[pageNum] = { texts: [], annotations: [] }
   editLayers: {},
-
-  // extractedEdits[pageNum][originalId] = newStr  — tracks committed edits
   extractedEdits: {},
   historyPast: [],
   historyFuture: [],
@@ -66,15 +62,10 @@ export const usePdfStore = create((set, get) => ({
   selectedElement: null,
   selectedElementPage: null,
   pageBgs: {},
-  // blockBgs[pageNum][blockId] = locally-sampled bg color for one edited
-  // block — lets the exporter whiteout each block with its own accurate
-  // color (matters on watermarks/seals/colored regions) instead of one
-  // flat page-wide color.
   blockBgs: {},
-  activeTool: "select",
+  activeTool: 'select',
 
-  // Mobile drawer visibility — Pages (left) and Properties (right) panels
-  // become slide-in overlays below a 768px breakpoint. Only one open at a time.
+  signModalOpen: false,
   mobilePagesOpen: false,
   mobilePropertiesOpen: false,
 
@@ -86,8 +77,8 @@ export const usePdfStore = create((set, get) => ({
   setCurrentPage:    (p)           => set({ currentPage: p, selectedElement: null, selectedElementPage: null }),
   setZoom:           (z)           => set({ zoom: Math.max(0.25, Math.min(3.0, Math.round(z * 100) / 100)) }),
   setActiveTool:     (t)           => set({ activeTool: t, selectedElement: null, selectedElementPage: null }),
+  setSignModalOpen:  (open)        => set({ signModalOpen: open }),
   setPageBg: (pageNum, bg) => set(s => ({ pageBgs: { ...s.pageBgs, [pageNum]: bg } })),
-  // Bulk-merge per-block local backgrounds for one page in a single update
   setBlockBgs: (pageNum, bgMap) => set(s => ({
     blockBgs: { ...s.blockBgs, [pageNum]: { ...(s.blockBgs[pageNum] || {}), ...bgMap } }
   })),
@@ -108,7 +99,6 @@ export const usePdfStore = create((set, get) => ({
     return editLayers[pageNum] || { texts: [], annotations: [] }
   },
 
-  // Add a brand-new user text box
   addTextBlock: (pageNum, block) => set((s) => {
     const layer = s.editLayers[pageNum] || { texts: [], annotations: [] }
     return {
@@ -120,7 +110,6 @@ export const usePdfStore = create((set, get) => ({
     }
   }),
 
-  // Update a user-added block in the layer
   updateTextBlock: (pageNum, id, updates) => set((s) => {
     const layer = s.editLayers[pageNum]
     if (!layer) return {}
@@ -158,43 +147,35 @@ export const usePdfStore = create((set, get) => ({
     }
   }),
 
-  // Called when user finishes editing an EXTRACTED block.
-  // Stores the edit in editLayers AND marks original for whiteout on export.
-  // Carries ALL original block metadata (font, size, color, position) so export
-  // can reproduce the text in the correct style and position.
   commitExtractedEdit: (pageNum, originalBlock, newStr) => set((s) => {
     const layer = s.editLayers[pageNum] || { texts: [], annotations: [] }
     const edits = s.extractedEdits[pageNum] || {}
     const editId = `edited-${originalBlock.id}`
 
-    // All original style info preserved — only str changes
     const editedBlock = {
-      // Position & size from original
-      x:          originalBlock.x,
-      y:          originalBlock.y,
-      width:      originalBlock.width,
-      height:     originalBlock.height,
-      // Font metadata — critical for export
-      fontSize:   originalBlock.fontSize,
-      fontName:   originalBlock.fontName,
+      x: originalBlock.x,
+      y: originalBlock.y,
+      width: originalBlock.width,
+      height: originalBlock.height,
+      fontSize: originalBlock.fontSize,
+      fontName: originalBlock.fontName,
       fontFamily: originalBlock.fontFamily,
-      fontBold:   originalBlock.fontBold,
+      fontBold: originalBlock.fontBold,
       fontItalic: originalBlock.fontItalic,
       fontUnderline: originalBlock.fontUnderline,
-      stdFont:    originalBlock.stdFont,
+      stdFont: originalBlock.stdFont,
       baselineOffset: originalBlock.baselineOffset,
-      ascent:     originalBlock.ascent,
-      descent:    originalBlock.descent,
-      scaleX:     originalBlock.scaleX,
-      scaleY:     originalBlock.scaleY,
-      rotation:   originalBlock.rotation || 0,
+      ascent: originalBlock.ascent,
+      descent: originalBlock.descent,
+      scaleX: originalBlock.scaleX,
+      scaleY: originalBlock.scaleY,
+      rotation: originalBlock.rotation || 0,
       lineHeight: originalBlock.lineHeight,
-      editBox:    originalBlock.editBox,
-      glyphs:     originalBlock.glyphs,
-      kerning:    originalBlock.kerning,
+      editBox: originalBlock.editBox,
+      glyphs: originalBlock.glyphs,
+      kerning: originalBlock.kerning,
       kerningSource: originalBlock.kerningSource,
-      // Color from original
-      color:      originalBlock.color || '#000000',
+      color: originalBlock.color || '#000000',
       colorSpace: originalBlock.colorSpace || 'DeviceRGB',
       fillOpacity: originalBlock.fillOpacity ?? 1,
       textRenderingMode: originalBlock.textRenderingMode ?? 0,
@@ -206,18 +187,15 @@ export const usePdfStore = create((set, get) => ({
       embeddedFontName: originalBlock.embeddedFontName,
       fontWeight: originalBlock.fontWeight,
       fontStyle: originalBlock.fontStyle,
-      // Edited string
-      str:        newStr,
-      // Flags
-      id:         editId,
+      str: newStr,
+      id: editId,
       originalId: originalBlock.id,
       originalStr: originalBlock.str,
-      isEdited:   true,
-      isExtracted:false,
-      // Preserve children info for multi-fragment whiteout
-      children:   originalBlock.children,
-      originalX:  originalBlock.x,
-      originalY:  originalBlock.y,
+      isEdited: true,
+      isExtracted: false,
+      children: originalBlock.children,
+      originalX: originalBlock.x,
+      originalY: originalBlock.y,
       originalWidth: originalBlock.width,
       originalHeight: originalBlock.height,
       originalFontSize: originalBlock.fontSize,
@@ -279,6 +257,38 @@ export const usePdfStore = create((set, get) => ({
     }
   }),
 
+  updateAnnotation: (pageNum, id, updates) => set((s) => {
+    const layer = s.editLayers[pageNum]
+    if (!layer) return {}
+    if (!layer.annotations.some(a => a.id === id)) return {}
+    return {
+      ...pushHistory(s),
+      editLayers: {
+        ...s.editLayers,
+        [pageNum]: {
+          ...layer,
+          annotations: layer.annotations.map(a => a.id === id ? { ...a, ...updates } : a),
+        },
+      },
+    }
+  }),
+
+  removeAnnotation: (pageNum, id) => set((s) => {
+    const layer = s.editLayers[pageNum]
+    if (!layer) return {}
+    if (!layer.annotations.some(a => a.id === id)) return {}
+    return {
+      ...pushHistory(s),
+      editLayers: {
+        ...s.editLayers,
+        [pageNum]: {
+          ...layer,
+          annotations: layer.annotations.filter(a => a.id !== id),
+        },
+      },
+    }
+  }),
+
   undoEdit: () => {
     let didUndo = false
     set((s) => {
@@ -320,8 +330,8 @@ export const usePdfStore = create((set, get) => ({
     set({
       file: null, fileName: '', fileSize: 0, pageCount: 0, currentPage: 1,
       zoom: 1.0, editLayers: {}, extractedEdits: {}, selectedElement: null,
-      selectedElementPage: null, activeTool: "select", pageBgs: {}, blockBgs: {},
-      historyPast: [], historyFuture: [],
+      selectedElementPage: null, activeTool: 'select', pageBgs: {}, blockBgs: {},
+      historyPast: [], historyFuture: [], signModalOpen: false,
       mobilePagesOpen: false, mobilePropertiesOpen: false,
     })
   },
@@ -333,6 +343,3 @@ export const usePdfStore = create((set, get) => ({
     }
   },
 }))
-
-// ── pageBgs added separately so we don't rewrite the whole store ──
-// We store detected background colors per page so export can use correct whiteout

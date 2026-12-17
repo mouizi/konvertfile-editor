@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   MousePointer2, Type, Image, Pencil, Square, PenLine,
   Highlighter, EyeOff, Undo2, Redo2, ZoomIn, ZoomOut,
@@ -8,19 +8,19 @@ import {
 import toast from 'react-hot-toast'
 import { usePdfStore } from '../../store/pdfStore.js'
 import { exportPdf, downloadBytes } from '../../lib/pdfExporter.js'
-import { renderPage, extractTextItems } from '../../lib/pdfRenderer.js'
+import { renderPage, extractTextItems, getPageBaseSize } from '../../lib/pdfRenderer.js'
 import { ocrCanvas } from '../../lib/ocrEngine.js'
 import DropZone from '../ui/DropZone.jsx'
 import ShortcutsHelp from './ShortcutsHelp.jsx'
 import styles from './EditorToolbar.module.css'
 
 const TOOLS = [
-  { id: 'select',    icon: MousePointer2, label: 'Select & edit text' },
+  { id: 'select',    icon: MousePointer2, label: 'Select & edit' },
   { id: 'text',      icon: Type,          label: 'Add text box' },
   { id: 'image',     icon: Image,         label: 'Add image' },
-  { id: 'draw',      icon: Pencil,        label: 'Draw' },
-  { id: 'shape',     icon: Square,        label: 'Shape' },
-  { id: 'sign',      icon: PenLine,       label: 'Sign' },
+  { id: 'draw',      icon: Pencil,        label: 'Draw freehand' },
+  { id: 'shape',     icon: Square,        label: 'Rectangle shape' },
+  { id: 'sign',      icon: PenLine,       label: 'Add signature' },
   { id: 'highlight', icon: Highlighter,   label: 'Highlight' },
   { id: 'redact',    icon: EyeOff,        label: 'Redact' },
 ]
@@ -39,7 +39,7 @@ export default function EditorToolbar() {
   const {
     activeTool, setActiveTool, zoom, setZoom,
     file, editLayers, pageCount, fileName, pageBgs, blockBgs,
-    currentPage, addTextBlock, reset,
+    currentPage, addTextBlock, addAnnotation, reset, setSignModalOpen,
     selectedElement, selectedElementPage,
     updateTextBlock, commitExtractedEdit,
     undoEdit, redoEdit,
@@ -47,10 +47,10 @@ export default function EditorToolbar() {
     setMobilePagesOpen, setMobilePropertiesOpen,
   } = usePdfStore()
 
+  const imgInputRef = useRef(null)
   const [ocrRunning, setOcrRunning] = useState(false)
   const [ocrProgress, setOcrProgress] = useState(0)
 
-  // Find & Replace state
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [findText, setFindText] = useState('')
   const [replaceText, setReplaceText] = useState('')
@@ -77,7 +77,6 @@ export default function EditorToolbar() {
     setColor(sel.color || '#000000')
   }, [sel?.id, sel?.fontBold, sel?.fontItalic, sel?.fontSize, sel?.color])
 
-  // Ctrl+H shortcut opens Find & Replace
   useEffect(() => {
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h' && file) {
@@ -88,6 +87,59 @@ export default function EditorToolbar() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [file])
+
+  const handleToolClick = (id) => {
+    if (id === 'image') {
+      if (!file) { toast.error('Open a PDF first'); return }
+      imgInputRef.current?.click()
+      return
+    }
+    if (id === 'sign') {
+      if (!file) { toast.error('Open a PDF first'); return }
+      setSignModalOpen(true)
+      return
+    }
+    setActiveTool(id)
+  }
+
+  const onPickToolbarImage = async (e) => {
+    const imgFile = e.target.files?.[0]
+    e.target.value = ''
+    if (!imgFile) return
+
+    try {
+      const bmp = await createImageBitmap(imgFile)
+      const canvas = document.createElement('canvas')
+      canvas.width = bmp.width
+      canvas.height = bmp.height
+      canvas.getContext('2d').drawImage(bmp, 0, 0)
+      const dataUrl = canvas.toDataURL('image/png')
+
+      let pageW = 595
+      let pageH = 842
+      try {
+        const size = await getPageBaseSize(currentPage)
+        if (size?.width) { pageW = size.width; pageH = size.height }
+      } catch (_) {}
+
+      const w = Math.min(200, pageW * 0.35)
+      const h = w * (bmp.height / bmp.width)
+
+      addAnnotation(currentPage, {
+        id: `ann-${Date.now()}`,
+        type: 'image',
+        x: Math.max(12, (pageW - w) / 2),
+        y: Math.max(12, (pageH - h) / 2),
+        width: w,
+        height: h,
+        dataUrl,
+      })
+      setActiveTool('select')
+      toast.success('Image added — drag to move or resize')
+    } catch {
+      toast.error('Could not load image')
+    }
+  }
 
   const applyFormat = (updates) => {
     if (!sel || !selectedElementPage) return
@@ -153,7 +205,6 @@ export default function EditorToolbar() {
           (layer?.texts || []).filter(t => t.isEdited && t.originalId).map(t => t.originalId)
         )
 
-        // 1. Replace inside any already-edited or user-added blocks on page p
         for (const block of (layer?.texts || [])) {
           if (!block.str) continue
           regex.lastIndex = 0
@@ -165,7 +216,6 @@ export default function EditorToolbar() {
           }
         }
 
-        // 2. Replace inside original untouched PDF text blocks on page p
         const extracted = await extractTextItems(p)
         for (const block of extracted) {
           if (editedOriginalIds.has(block.id) || !block.str) continue
@@ -179,11 +229,8 @@ export default function EditorToolbar() {
         }
       }
 
-      if (count === 0) {
-        toast.error(`No matches found for "${findText}"`)
-      } else {
-        toast.success(`Replaced ${count} match${count > 1 ? 'es' : ''}`)
-      }
+      if (count === 0) toast.error(`No matches found for "${findText}"`)
+      else toast.success(`Replaced ${count} match${count > 1 ? 'es' : ''}`)
     } catch (err) {
       toast.error('Replace failed: ' + err.message)
     } finally {
@@ -225,6 +272,14 @@ export default function EditorToolbar() {
 
   return (
     <>
+      <input
+        ref={imgInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={onPickToolbarImage}
+      />
+
       <div className={styles.toolbar}>
         <button
           className={`${styles.toolBtn} ${styles.mobileOnly} ${mobilePagesOpen ? styles.active : ''}`}
@@ -253,7 +308,7 @@ export default function EditorToolbar() {
           {TOOLS.map(({ id, icon: Icon, label }) => (
             <button key={id}
               className={`${styles.toolBtn} ${activeTool === id ? styles.active : ''}`}
-              onClick={() => setActiveTool(id)} title={label} aria-label={label}
+              onClick={() => handleToolClick(id)} title={label} aria-label={label}
             >
               <Icon size={15} />
             </button>
@@ -288,9 +343,7 @@ export default function EditorToolbar() {
           className={`${styles.fmtBtn} ${styles.desktopOnly} ${bold ? styles.fmtActive : ''}`}
           onClick={handleBold}
           disabled={!hasSelection}
-          title="Bold"
-          aria-label="Bold"
-          aria-pressed={bold}
+          title="Bold" aria-label="Bold" aria-pressed={bold}
         >
           <Bold size={14} />
         </button>
@@ -299,9 +352,7 @@ export default function EditorToolbar() {
           className={`${styles.fmtBtn} ${styles.desktopOnly} ${italic ? styles.fmtActive : ''}`}
           onClick={handleItalic}
           disabled={!hasSelection}
-          title="Italic"
-          aria-label="Italic"
-          aria-pressed={italic}
+          title="Italic" aria-label="Italic" aria-pressed={italic}
         >
           <Italic size={14} />
         </button>
@@ -310,9 +361,7 @@ export default function EditorToolbar() {
           className={`${styles.fmtBtn} ${styles.desktopOnly} ${underline ? styles.fmtActive : ''}`}
           onClick={handleUnderline}
           disabled={!hasSelection}
-          title="Underline"
-          aria-label="Underline"
-          aria-pressed={underline}
+          title="Underline" aria-label="Underline" aria-pressed={underline}
         >
           <Underline size={14} />
         </button>
@@ -325,8 +374,7 @@ export default function EditorToolbar() {
           value={color}
           disabled={!hasSelection}
           onChange={e => handleColor(e.target.value)}
-          title="Text color"
-          aria-label="Text color"
+          title="Text color" aria-label="Text color"
         />
 
         <div className={styles.sep} />
@@ -381,19 +429,12 @@ export default function EditorToolbar() {
         </button>
       </div>
 
-      {/* Find & Replace Bar */}
       {replaceOpen && file && (
         <form
           onSubmit={handleReplaceAll}
           style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 8,
-            padding: '8px 16px',
-            background: '#fafafa',
-            borderBottom: '1px solid #e4e4e7',
-            fontSize: 13,
+            display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,
+            padding: '8px 16px', background: '#fafafa', borderBottom: '1px solid #e4e4e7', fontSize: 13,
           }}
         >
           <input
@@ -403,14 +444,8 @@ export default function EditorToolbar() {
             placeholder="Find text..."
             autoFocus
             style={{
-              height: 32,
-              padding: '0 10px',
-              borderRadius: 6,
-              border: '1px solid #d4d4d8',
-              background: '#ffffff',
-              color: '#18181b',
-              fontSize: 13,
-              minWidth: 160,
+              height: 32, padding: '0 10px', borderRadius: 6, border: '1px solid #d4d4d8',
+              background: '#ffffff', color: '#18181b', fontSize: 13, minWidth: 160,
             }}
           />
           <input
@@ -419,14 +454,8 @@ export default function EditorToolbar() {
             onChange={(e) => setReplaceText(e.target.value)}
             placeholder="Replace with (leave empty to delete)..."
             style={{
-              height: 32,
-              padding: '0 10px',
-              borderRadius: 6,
-              border: '1px solid #d4d4d8',
-              background: '#ffffff',
-              color: '#18181b',
-              fontSize: 13,
-              minWidth: 190,
+              height: 32, padding: '0 10px', borderRadius: 6, border: '1px solid #d4d4d8',
+              background: '#ffffff', color: '#18181b', fontSize: 13, minWidth: 190,
             }}
           />
           <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#52525b', cursor: 'pointer' }}>
@@ -442,14 +471,8 @@ export default function EditorToolbar() {
             type="submit"
             disabled={replacing || !findText}
             style={{
-              height: 32,
-              padding: '0 14px',
-              borderRadius: 6,
-              background: '#EA580C',
-              color: '#ffffff',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
+              height: 32, padding: '0 14px', borderRadius: 6, background: '#EA580C',
+              color: '#ffffff', fontSize: 12, fontWeight: 600, cursor: 'pointer',
               opacity: replacing || !findText ? 0.5 : 1,
             }}
           >
@@ -458,12 +481,7 @@ export default function EditorToolbar() {
           <button
             type="button"
             onClick={() => setReplaceOpen(false)}
-            style={{
-              marginLeft: 'auto',
-              color: '#71717a',
-              padding: 4,
-              cursor: 'pointer',
-            }}
+            style={{ marginLeft: 'auto', color: '#71717a', padding: 4, cursor: 'pointer' }}
             aria-label="Close Find and Replace"
           >
             <X size={15} />
