@@ -434,7 +434,7 @@ export default function EditorToolbar() {
           onSubmit={handleReplaceAll}
           style={{
             display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,
-            padding: '8px 16px', background: '#fafafa', borderBottom: '1px solid #e4e4e7', fontSize: 13,
+            padding: '8px 12px', background: '#fafafa', borderBottom: '1px solid #e4e4e7', fontSize: 13,
           }}
         >
           <input
@@ -444,18 +444,18 @@ export default function EditorToolbar() {
             placeholder="Find text..."
             autoFocus
             style={{
-              height: 32, padding: '0 10px', borderRadius: 6, border: '1px solid #d4d4d8',
-              background: '#ffffff', color: '#18181b', fontSize: 13, minWidth: 160,
+              height: 36, padding: '0 10px', borderRadius: 6, border: '1px solid #d4d4d8',
+              background: '#ffffff', color: '#18181b', fontSize: 16, flex: '1 1 140px',
             }}
           />
           <input
             type="text"
             value={replaceText}
             onChange={(e) => setReplaceText(e.target.value)}
-            placeholder="Replace with (leave empty to delete)..."
+            placeholder="Replace with (empty = delete)..."
             style={{
-              height: 32, padding: '0 10px', borderRadius: 6, border: '1px solid #d4d4d8',
-              background: '#ffffff', color: '#18181b', fontSize: 13, minWidth: 190,
+              height: 36, padding: '0 10px', borderRadius: 6, border: '1px solid #d4d4d8',
+              background: '#ffffff', color: '#18181b', fontSize: 16, flex: '1 1 150px',
             }}
           />
           <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#52525b', cursor: 'pointer' }}>
@@ -471,8 +471,8 @@ export default function EditorToolbar() {
             type="submit"
             disabled={replacing || !findText}
             style={{
-              height: 32, padding: '0 14px', borderRadius: 6, background: '#EA580C',
-              color: '#ffffff', fontSize: 12, fontWeight: 600, cursor: 'pointer',
+              height: 36, padding: '0 14px', borderRadius: 6, background: '#EA580C',
+              color: '#ffffff', fontSize: 13, fontWeight: 600, cursor: 'pointer',
               opacity: replacing || !findText ? 0.5 : 1,
             }}
           >
@@ -481,10 +481,10 @@ export default function EditorToolbar() {
           <button
             type="button"
             onClick={() => setReplaceOpen(false)}
-            style={{ marginLeft: 'auto', color: '#71717a', padding: 4, cursor: 'pointer' }}
+            style={{ marginLeft: 'auto', color: '#71717a', padding: 6, cursor: 'pointer' }}
             aria-label="Close Find and Replace"
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </form>
       )}

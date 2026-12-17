@@ -266,13 +266,10 @@ export function TextContextToolbar({ block, pageNum, pos, onEdit }) {
 
   const handleDelete = () => {
     if (block.isEdited) {
-      // Already edited original block -> blank it out so original PDF text stays covered
       updateTextBlock(pageNum, block.id, { str: '' })
     } else if (block.isExtracted) {
-      // Original PDF block -> commit empty edit so it covers/whites out original text
       commitExtractedEdit(pageNum, block, '')
     } else {
-      // Brand-new user text box -> remove completely
       removeTextBlock(pageNum, block.id)
     }
     setSelectedElement(null, null)
@@ -293,12 +290,17 @@ export function TextContextToolbar({ block, pageNum, pos, onEdit }) {
     toast.success('Duplicated')
   }
 
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768
+  const safeLeft = isMobile
+    ? Math.max(4, Math.min(pos.x, window.innerWidth - 210))
+    : Math.max(4, pos.x)
+
   return (
     <div
       style={{
         position: 'absolute',
-        left: pos.x,
-        top: Math.max(2, pos.y - 50),
+        left: safeLeft,
+        top: Math.max(4, pos.y - 50),
         display: 'flex',
         alignItems: 'center',
         gap: 2,
