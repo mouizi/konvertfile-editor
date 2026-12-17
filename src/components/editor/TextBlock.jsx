@@ -20,6 +20,7 @@ export default function TextBlock({
 
   const divRef = useRef(null)
   const dragRef = useRef(null)
+  const posRef = useRef({ x: block.x, y: block.y })
 
   const [editing, setEditing] = useState(false)
   const [draftText, setDraftText] = useState(block.str)
@@ -29,7 +30,14 @@ export default function TextBlock({
 
   const isSelected = selectedElement?.id === block.id
 
-  useEffect(() => { if (!dragging) setPos({ x: block.x, y: block.y }) }, [block.x, block.y, dragging])
+  useEffect(() => {
+    if (!dragging) {
+      const next = { x: block.x, y: block.y }
+      posRef.current = next
+      setPos(next)
+    }
+  }, [block.x, block.y, dragging])
+
   useEffect(() => { if (!editing) setDraftText(block.str) }, [block.str, editing])
 
   useEffect(() => {
@@ -49,7 +57,7 @@ export default function TextBlock({
         const sel = window.getSelection()
         sel?.removeAllRanges()
         sel?.addRange(range)
-      } catch (_) { }
+      } catch (_) {}
     })
   }, [editing])
 
@@ -84,8 +92,17 @@ export default function TextBlock({
     if (divRef.current) divRef.current.innerText = block.str
   }, [block.str, onEditEnd])
 
-  const handleClick = (e) => { e.stopPropagation(); if (!isSelected) setSelectedElement(block, pageNum) }
-  const handleDoubleClick = (e) => { e.stopPropagation(); setSelectedElement(block, pageNum); startEdit() }
+  const handleClick = (e) => {
+    e.stopPropagation()
+    if (!isSelected) setSelectedElement(block, pageNum)
+  }
+
+  const handleDoubleClick = (e) => {
+    e.stopPropagation()
+    setSelectedElement(block, pageNum)
+    startEdit()
+  }
+
   const handleMouseEnter = () => setHovered(true)
   const handleMouseLeave = () => setHovered(false)
 
@@ -100,21 +117,66 @@ export default function TextBlock({
     doCommit()
   }
 
-  const handleMouseDown = (e) => {
+  const handlePointerDown = (e) => {
     if (editing) return
-    e.preventDefault(); e.stopPropagation()
-    dragRef.current = { ox: e.clientX / zoom - pos.x, oy: e.clientY / zoom - pos.y }
+    e.preventDefault()
+    e.stopPropagation()
+    dragRef.current = {
+      ox: e.clientX / zoom - posRef.current.x,
+      oy: e.clientY / zoom - posRef.current.y,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      moved: false,
+    }
     setDragging(true)
   }
 
   useEffect(() => {
     if (!dragging) return
-    const onMove = (e) => setPos({ x: e.clientX / zoom - dragRef.current.ox, y: e.clientY / zoom - dragRef.current.oy })
-    const onUp = () => { setDragging(false); if (!isExtracted) updateTextBlock(pageNum, block.id, { x: pos.x, y: pos.y }) }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-    return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp) }
-  }, [dragging, zoom, pos, pageNum, block.id, isExtracted, updateTextBlock])
+
+    const onMove = (e) => {
+      const d = dragRef.current
+      if (!d) return
+      if (Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) > 3) {
+        d.moved = true
+      }
+      const next = {
+        x: e.clientX / zoom - d.ox,
+        y: e.clientY / zoom - d.oy,
+      }
+      posRef.current = next
+      setPos(next)
+    }
+
+    const onUp = () => {
+      const d = dragRef.current
+      const finalPos = posRef.current
+      dragRef.current = null
+      setDragging(false)
+
+      if (!d?.moved) {
+        setSelectedElement(block, pageNum)
+        return
+      }
+
+      if (isExtracted) {
+        // Commit original block first so its old spot is covered cleanly, then move the editable copy
+        commitExtractedEdit(pageNum, block, block.str)
+        updateTextBlock(pageNum, `edited-${block.id}`, { x: finalPos.x, y: finalPos.y })
+      } else {
+        updateTextBlock(pageNum, block.id, { x: finalPos.x, y: finalPos.y })
+      }
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+  }, [dragging, zoom, pageNum, block, isExtracted, commitExtractedEdit, updateTextBlock, setSelectedElement])
 
   const fontFamily = block.fontFamily || 'Arial, Helvetica, sans-serif'
   const fontWeight = block.fontBold ? 700 : 400
@@ -172,12 +234,12 @@ export default function TextBlock({
     opacity = 1
     background = localBg
     borderColor = 'rgba(234,88,12,0.6)'
-    cursor = 'text'
+    cursor = 'grab'
   } else {
     opacity = 0
     background = 'transparent'
     borderColor = 'transparent'
-    cursor = 'default'
+    cursor = 'grab'
   }
 
   const isCommitted = isUserAdded && !editing && !isSelected
@@ -229,26 +291,27 @@ export default function TextBlock({
         color: block.color || '#000000',
         border: `1.5px solid ${borderColor}`,
         borderRadius: isCommitted ? 2 : 1,
-        cursor,
+        cursor: dragging ? 'grabbing' : cursor,
+        touchAction: editing ? 'auto' : 'none',
         userSelect: editing ? 'text' : 'none',
         zIndex: editing ? 30 : block.isEdited ? 9 : isSelected ? 12 : 10,
         whiteSpace: 'pre',
         overflow: 'visible',
         outline: 'none',
         boxSizing: 'content-box',
-        transition: editing ? 'none' : 'opacity 80ms, border-color 80ms',
+        transition: editing || dragging ? 'none' : 'opacity 80ms, border-color 80ms',
         boxShadow: fitOverflow && (editing || isSelected)
           ? '0 0 0 2px rgba(249,115,22,0.18)'
           : featherShadow,
       }}
-      onMouseDown={handleMouseDown}
+      onPointerDown={handlePointerDown}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
-      title={fitOverflow ? 'Text may overflow the original PDF run' : editing ? undefined : 'Double-click to edit'}
+      title={fitOverflow ? 'Text may overflow the original PDF run' : editing ? undefined : 'Drag to move · Double-click to edit'}
     >
       <span style={{ position: 'relative', zIndex: 1 }}>{draftText}</span>
     </div>
@@ -314,12 +377,12 @@ export function TextContextToolbar({ block, pageNum, pos, onEdit }) {
         whiteSpace: 'nowrap',
         userSelect: 'none',
       }}
-      onMouseDown={e => { e.preventDefault(); e.stopPropagation() }}
+      onPointerDown={e => { e.preventDefault(); e.stopPropagation() }}
       onClick={e => e.stopPropagation()}
     >
       <button
         title="Edit text"
-        onMouseDown={e => { e.preventDefault(); e.stopPropagation(); onEdit() }}
+        onPointerDown={e => { e.preventDefault(); e.stopPropagation(); onEdit() }}
         style={{
           display: 'flex', alignItems: 'center', gap: 5,
           height: 36, padding: '0 10px', border: 'none', borderRadius: 7,
@@ -335,7 +398,7 @@ export function TextContextToolbar({ block, pageNum, pos, onEdit }) {
 
       <button
         title="Duplicate"
-        onMouseDown={e => { e.preventDefault(); e.stopPropagation(); handleDuplicate() }}
+        onPointerDown={e => { e.preventDefault(); e.stopPropagation(); handleDuplicate() }}
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           minWidth: 36, height: 36, padding: '0 8px', border: 'none', borderRadius: 7,
@@ -347,7 +410,7 @@ export function TextContextToolbar({ block, pageNum, pos, onEdit }) {
 
       <button
         title="Delete text"
-        onMouseDown={e => { e.preventDefault(); e.stopPropagation(); handleDelete() }}
+        onPointerDown={e => { e.preventDefault(); e.stopPropagation(); handleDelete() }}
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           minWidth: 36, height: 36, padding: '0 8px', border: 'none', borderRadius: 7,
