@@ -20,7 +20,9 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
 
   // Image/signature drag, resize & selection
   const [selectedAnnId, setSelectedAnnId] = useState(null)
-  const [liveBox, setLiveBox] = useState(null) // { id, x, y, width, height }
+  const [liveBox, setLiveBox] = useState(null)
+  const [draggingActive, setDraggingActive] = useState(false)
+  const liveBoxRef = useRef(null)
   const dragRef = useRef(null)
 
   // Signature modal state
@@ -49,32 +51,41 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
     return () => window.removeEventListener('pointerdown', clear)
   }, [])
 
-  // Handle dragging or resizing placed images/signatures
+  // Smooth 60fps drag & resize (listeners attach once per drag, never mid-move)
   useEffect(() => {
-    if (!liveBox || !dragRef.current) return
+    if (!draggingActive) return
 
     const onMove = (e) => {
-      const pos = getPos(e)
       const d = dragRef.current
-      if (!d) return
+      const cur = liveBoxRef.current
+      if (!d || !cur || !svgRef.current) return
+
+      const pos = getPos(e)
+      let next = cur
 
       if (d.kind === 'move') {
-        setLiveBox((b) => ({
-          ...b,
-          x: Math.max(0, Math.min(pageSize.width - b.width, pos.x - d.offsetX)),
-          y: Math.max(0, Math.min(pageSize.height - b.height, pos.y - d.offsetY)),
-        }))
+        next = {
+          ...cur,
+          x: Math.max(0, Math.min(pageSize.width - cur.width, pos.x - d.offsetX)),
+          y: Math.max(0, Math.min(pageSize.height - cur.height, pos.y - d.offsetY)),
+        }
       } else if (d.kind === 'resize') {
-        const newW = Math.max(30, Math.min(pageSize.width - d.startX, pos.x - d.startX))
-        const newH = newW * d.aspect
-        setLiveBox((b) => ({ ...b, width: newW, height: newH }))
+        const newW = Math.max(28, Math.min(pageSize.width - d.startX, pos.x - d.startX))
+        const newH = Math.max(20, newW * d.aspect)
+        next = { ...cur, width: newW, height: newH }
       }
+
+      liveBoxRef.current = next
+      setLiveBox(next)
     }
 
     const onUp = () => {
-      const finalBox = liveBox
+      const finalBox = liveBoxRef.current
       dragRef.current = null
+      liveBoxRef.current = null
+      setDraggingActive(false)
       setLiveBox(null)
+
       if (finalBox) {
         updateAnnotation(pageNum, finalBox.id, {
           x: finalBox.x,
@@ -87,11 +98,13 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
 
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
     }
-  }, [liveBox, pageNum, pageSize, updateAnnotation])
+  }, [draggingActive, pageNum, pageSize.width, pageSize.height, updateAnnotation])
 
   const handleSvgPointerDown = (e) => {
     if (!isDrawable) return
@@ -250,6 +263,8 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
   }
 
   const annotations = editLayers[pageNum]?.annotations || []
+  const vectorAnns = annotations.filter((a) => a.type !== 'image')
+  const imageAnns = annotations.filter((a) => a.type === 'image' && a.dataUrl)
 
   const fillMap = {
     highlight: 'rgba(251,191,36,0.35)',
@@ -264,6 +279,7 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
 
   return (
     <>
+      {/* Vector shapes, highlight, redact, freehand paths */}
       <svg
         ref={svgRef}
         className={`${styles.svg} ${isDrawable ? styles.drawable : ''}`}
@@ -279,7 +295,7 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
         onPointerUp={handleSvgPointerUp}
         onPointerCancel={handleSvgPointerUp}
       >
-        {annotations.map((ann) => {
+        {vectorAnns.map((ann) => {
           if (ann.type === 'path' && ann.points?.length > 1) {
             return (
               <polyline
@@ -293,87 +309,6 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
               />
             )
           }
-
-          if (ann.type === 'image' && ann.dataUrl) {
-            const box = liveBox?.id === ann.id ? liveBox : ann
-            const isSel = selectedAnnId === ann.id
-            return (
-              <g
-                key={ann.id}
-                style={{ pointerEvents: isDrawable ? 'none' : 'all', cursor: 'move' }}
-                onPointerDown={(e) => {
-                  e.stopPropagation()
-                  setSelectedAnnId(ann.id)
-                  const pos = getPos(e)
-                  dragRef.current = {
-                    kind: 'move',
-                    offsetX: pos.x - box.x,
-                    offsetY: pos.y - box.y,
-                  }
-                  setLiveBox({ id: ann.id, x: box.x, y: box.y, width: box.width, height: box.height })
-                }}
-              >
-                <image
-                  href={ann.dataUrl}
-                  x={box.x}
-                  y={box.y}
-                  width={box.width}
-                  height={box.height}
-                  preserveAspectRatio="none"
-                />
-                {isSel && (
-                  <>
-                    <rect
-                      x={box.x}
-                      y={box.y}
-                      width={box.width}
-                      height={box.height}
-                      fill="transparent"
-                      stroke="#EA580C"
-                      strokeWidth={1.5}
-                      strokeDasharray="4 2"
-                    />
-                    {/* Bottom-right resize handle */}
-                    <rect
-                      x={box.x + box.width - 7}
-                      y={box.y + box.height - 7}
-                      width={14}
-                      height={14}
-                      rx={2}
-                      fill="#EA580C"
-                      stroke="#ffffff"
-                      strokeWidth={1.5}
-                      style={{ cursor: 'nwse-resize' }}
-                      onPointerDown={(e) => {
-                        e.stopPropagation()
-                        dragRef.current = {
-                          kind: 'resize',
-                          startX: box.x,
-                          aspect: box.height / box.width,
-                        }
-                        setLiveBox({ id: ann.id, x: box.x, y: box.y, width: box.width, height: box.height })
-                      }}
-                    />
-                    {/* Top-right delete button */}
-                    <g
-                      style={{ cursor: 'pointer' }}
-                      onPointerDown={(e) => {
-                        e.stopPropagation()
-                        removeAnnotation(pageNum, ann.id)
-                        setSelectedAnnId(null)
-                        toast.success('Removed')
-                      }}
-                    >
-                      <circle cx={box.x + box.width} cy={box.y} r={9} fill="#dc2626" stroke="#ffffff" strokeWidth={1.5} />
-                      <line x1={box.x + box.width - 3.5} y1={box.y - 3.5} x2={box.x + box.width + 3.5} y2={box.y + 3.5} stroke="#ffffff" strokeWidth={1.8} />
-                      <line x1={box.x + box.width + 3.5} y1={box.y - 3.5} x2={box.x + box.width - 3.5} y2={box.y + 3.5} stroke="#ffffff" strokeWidth={1.8} />
-                    </g>
-                  </>
-                )}
-              </g>
-            )
-          }
-
           return (
             <rect
               key={ann.id}
@@ -414,6 +349,126 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
           />
         )}
       </svg>
+
+      {/* Draggable & resizable HTML boxes for images & signatures */}
+      {imageAnns.map((ann) => {
+        const box = liveBox?.id === ann.id ? liveBox : ann
+        const isSel = selectedAnnId === ann.id
+        return (
+          <div
+            key={ann.id}
+            style={{
+              position: 'absolute',
+              left: box.x,
+              top: box.y,
+              width: box.width,
+              height: box.height,
+              zIndex: isSel ? 35 : 22,
+              pointerEvents: isDrawable ? 'none' : 'all',
+              touchAction: 'none',
+              userSelect: 'none',
+              cursor: 'grab',
+              border: isSel ? '1.5px dashed #EA580C' : '1.5px dashed rgba(234,88,12,0.3)',
+              borderRadius: 3,
+              background: isSel ? 'rgba(234,88,12,0.04)' : 'transparent',
+            }}
+            onPointerDown={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              setSelectedAnnId(ann.id)
+              const pos = getPos(e)
+              const startBox = { id: ann.id, x: box.x, y: box.y, width: box.width, height: box.height }
+              dragRef.current = {
+                kind: 'move',
+                offsetX: pos.x - box.x,
+                offsetY: pos.y - box.y,
+              }
+              liveBoxRef.current = startBox
+              setLiveBox(startBox)
+              setDraggingActive(true)
+            }}
+          >
+            <img
+              src={ann.dataUrl}
+              alt=""
+              draggable={false}
+              style={{
+                width: '100%',
+                height: '100%',
+                display: 'block',
+                pointerEvents: 'none',
+                userSelect: 'none',
+              }}
+            />
+
+            {isSel && (
+              <>
+                {/* Bottom-right resize handle */}
+                <div
+                  title="Drag to resize"
+                  onPointerDown={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const startBox = { id: ann.id, x: box.x, y: box.y, width: box.width, height: box.height }
+                    dragRef.current = {
+                      kind: 'resize',
+                      startX: box.x,
+                      aspect: box.height / box.width,
+                    }
+                    liveBoxRef.current = startBox
+                    setLiveBox(startBox)
+                    setDraggingActive(true)
+                  }}
+                  style={{
+                    position: 'absolute',
+                    right: -9,
+                    bottom: -9,
+                    width: 18,
+                    height: 18,
+                    borderRadius: 4,
+                    background: '#EA580C',
+                    border: '2px solid #ffffff',
+                    cursor: 'nwse-resize',
+                    touchAction: 'none',
+                    boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
+                  }}
+                />
+
+                {/* Top-right delete button */}
+                <button
+                  type="button"
+                  title="Delete"
+                  onPointerDown={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    removeAnnotation(pageNum, ann.id)
+                    setSelectedAnnId(null)
+                    toast.success('Removed')
+                  }}
+                  style={{
+                    position: 'absolute',
+                    right: -10,
+                    top: -10,
+                    width: 22,
+                    height: 22,
+                    borderRadius: '50%',
+                    background: '#dc2626',
+                    color: '#ffffff',
+                    border: '2px solid #ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
+                  }}
+                >
+                  <X size={12} />
+                </button>
+              </>
+            )}
+          </div>
+        )
+      })}
 
       {signModalOpen && (
         <div
@@ -478,7 +533,7 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
                 placeholder="Type your name..."
                 style={{
                   width: '100%', marginBottom: 8, padding: '8px 10px',
-                  fontSize: 13, borderRadius: 8, border: '1px solid #d4d4d8',
+                  fontSize: 16, borderRadius: 8, border: '1px solid #d4d4d8',
                 }}
               />
             )}
