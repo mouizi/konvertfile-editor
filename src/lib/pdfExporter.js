@@ -27,61 +27,45 @@ pdfjsLib.GlobalWorkerOptions.workerSrc ||= new URL(
   import.meta.url
 ).toString()
 
-// ─── Color ────────────────────────────────────────────────────────────────
 function hexToRgb(hex) {
-  if (!hex || hex === 'transparent') return rgb(0,0,0)
-  const c = hex.replace('#','').padEnd(6,'0')
+  if (!hex || hex === 'transparent') return rgb(0, 0, 0)
+  const c = hex.replace('#', '').padEnd(6, '0')
   return rgb(
-    parseInt(c.slice(0,2),16)/255,
-    parseInt(c.slice(2,4),16)/255,
-    parseInt(c.slice(4,6),16)/255,
+    parseInt(c.slice(0, 2), 16) / 255,
+    parseInt(c.slice(2, 4), 16) / 255,
+    parseInt(c.slice(4, 6), 16) / 255,
   )
 }
 
-// ─── Font picker ──────────────────────────────────────────────────────────
-// pdf-lib's built-in path only has the 14 standard fonts. This is a browser
-// fallback, not high-fidelity font preservation; the advanced engine should
-// reuse embedded fonts or embed measured substitutes whenever possible.
 function pickStdFont(block) {
-  // Prefer pre-classified info if present
-  const info   = classifyFont(block.fontName || block.stdFont || '')
-  const family = block.stdFont  || info.family
-  const bold   = block.fontBold   ?? info.bold
+  const info = classifyFont(block.fontName || block.stdFont || '')
+  const family = block.stdFont || info.family
+  const bold = block.fontBold ?? info.bold
   const italic = block.fontItalic ?? info.italic
 
   if (family === 'Courier') {
     if (bold && italic) return StandardFonts.CourierBoldOblique
-    if (bold)           return StandardFonts.CourierBold
-    if (italic)         return StandardFonts.CourierOblique
+    if (bold) return StandardFonts.CourierBold
+    if (italic) return StandardFonts.CourierOblique
     return StandardFonts.Courier
   }
   if (family === 'Times-Roman') {
     if (bold && italic) return StandardFonts.TimesRomanBoldItalic
-    if (bold)           return StandardFonts.TimesRomanBold
-    if (italic)         return StandardFonts.TimesRomanItalic
+    if (bold) return StandardFonts.TimesRomanBold
+    if (italic) return StandardFonts.TimesRomanItalic
     return StandardFonts.TimesRoman
   }
-  // Everything else → Helvetica family
   if (bold && italic) return StandardFonts.HelveticaBoldOblique
-  if (bold)           return StandardFonts.HelveticaBold
-  if (italic)         return StandardFonts.HelveticaOblique
+  if (bold) return StandardFonts.HelveticaBold
+  if (italic) return StandardFonts.HelveticaOblique
   return StandardFonts.Helvetica
 }
 
-// ─── Coordinate conversion ────────────────────────────────────────────────
-// Canvas coords (BASE_SCALE px, top-left origin)
-//   → PDF user-space points (bottom-left origin)
-//
-// Derivation:
-//   cy = top of glyph in canvas px
-//   baseline_canvas = cy + fontSize_canvas * 1.0  (CSS lineHeight=1.25, baseline at ~80% → matches tx[5])
-//   baseline_pts = baseline_canvas / BASE_SCALE
-//   pdf_y = pageHeight_pts - baseline_pts
 function canvasToPdf(cx, cy, cFontSize, pageH, cBaselineOffset) {
-  const x        = cx / BASE_SCALE
-  const size     = Math.max(cFontSize / BASE_SCALE, 1)
+  const x = cx / BASE_SCALE
+  const size = Math.max(cFontSize / BASE_SCALE, 1)
   const baseline = (cy + (cBaselineOffset ?? cFontSize * 0.8)) / BASE_SCALE
-  const y        = pageH - baseline
+  const y = pageH - baseline
   return { x, y, size }
 }
 
@@ -161,8 +145,6 @@ function drawLineWithSpacing(page, text, options, spacing = 0, block = {}) {
     drawVectorTextLine(page, text, options, block, spacing)
     return
   } catch (_) {
-    // Fall back to pdf-lib's public drawText path for fonts that cannot encode
-    // the edited string. The caller will retry with Helvetica if this also fails.
     if (!spacing) {
       page.drawText(text, options)
       return
@@ -202,7 +184,6 @@ function drawFittedText(page, text, options, block) {
   }
 }
 
-// ─── Whiteout helpers ─────────────────────────────────────────────────────
 function whiteoutBlock(page, block, pageH, bgRgb) {
   const source = {
     x: block.originalX ?? block.x,
@@ -225,10 +206,10 @@ function whiteoutBlock(page, block, pageH, bgRgb) {
 }
 
 function parseRgbString(str) {
-  if (!str) return rgb(1,1,1)
+  if (!str) return rgb(1, 1, 1)
   const m = str.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/)
-  if (m) return rgb(+m[1]/255, +m[2]/255, +m[3]/255)
-  return rgb(1,1,1)
+  if (m) return rgb(+m[1] / 255, +m[2] / 255, +m[3] / 255)
+  return rgb(1, 1, 1)
 }
 
 function rgbArrayToCss([r, g, b]) {
@@ -350,23 +331,16 @@ function resolveTargetPages(totalPages, targetPages) {
 
 function getPresetPosition(preset, pageWidth, pageHeight, markWidth, markHeight, margin = 24) {
   switch (preset) {
-    case 'top-left':
-      return { x: margin, y: margin }
-    case 'top-right':
-      return { x: pageWidth - markWidth - margin, y: margin }
-    case 'bottom-left':
-      return { x: margin, y: pageHeight - markHeight - margin }
-    case 'bottom-right':
-      return { x: pageWidth - markWidth - margin, y: pageHeight - markHeight - margin }
+    case 'top-left': return { x: margin, y: margin }
+    case 'top-right': return { x: pageWidth - markWidth - margin, y: margin }
+    case 'bottom-left': return { x: margin, y: pageHeight - markHeight - margin }
+    case 'bottom-right': return { x: pageWidth - markWidth - margin, y: pageHeight - markHeight - margin }
     case 'top':
-    case 'top-center':
-      return { x: (pageWidth - markWidth) / 2, y: margin }
+    case 'top-center': return { x: (pageWidth - markWidth) / 2, y: margin }
     case 'bottom':
-    case 'bottom-center':
-      return { x: (pageWidth - markWidth) / 2, y: pageHeight - markHeight - margin }
+    case 'bottom-center': return { x: (pageWidth - markWidth) / 2, y: pageHeight - markHeight - margin }
     case 'center':
-    default:
-      return { x: (pageWidth - markWidth) / 2, y: (pageHeight - markHeight) / 2 }
+    default: return { x: (pageWidth - markWidth) / 2, y: (pageHeight - markHeight) / 2 }
   }
 }
 
@@ -395,9 +369,6 @@ function buildWatermarkPlacements(pageWidth, pageHeight, markWidth, markHeight, 
   return placements
 }
 
-// ─── Safe text encoding ────────────────────────────────────────────────────
-// pdf-lib standard fonts only support WinAnsiEncoding (latin-1, chars 32-255).
-// Anything outside that range must be stripped or substituted.
 function sanitize(str) {
   return [...(str || '')]
     .map(ch => {
@@ -405,7 +376,6 @@ function sanitize(str) {
       if (ch === '\t') return ' '
       const code = ch.charCodeAt(0)
       if (code >= 32 && code <= 255) return ch
-      // Common unicode → latin substitutions
       const subs = {
         '\u2018': "'", '\u2019': "'", '\u201C': '"', '\u201D': '"',
         '\u2013': '-', '\u2014': '-', '\u2026': '...', '\u00A0': ' ',
@@ -475,7 +445,7 @@ function drawVisualText(ctx, block, scale) {
   ctx.restore()
 }
 
-function drawVisualAnnotations(ctx, annotations, scale) {
+async function drawVisualAnnotations(ctx, annotations, scale) {
   for (const ann of annotations || []) {
     const x = (ann.x || 0) * scale
     const y = (ann.y || 0) * scale
@@ -491,9 +461,30 @@ function drawVisualAnnotations(ctx, annotations, scale) {
       ctx.fillStyle = '#000000'
       ctx.fillRect(x, y, w, h)
     } else if (ann.type === 'rect') {
-      ctx.strokeStyle = ann.color || '#e84545'
+      ctx.strokeStyle = ann.color || '#EA580C'
       ctx.lineWidth = 1.5 * scale
       ctx.strokeRect(x, y, w, h)
+    } else if (ann.type === 'path' && ann.points?.length > 1) {
+      ctx.strokeStyle = ann.color || '#EA580C'
+      ctx.lineWidth = (ann.strokeWidth || 2.5) * scale
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ctx.moveTo(ann.points[0].x * scale, ann.points[0].y * scale)
+      for (let i = 1; i < ann.points.length; i++) {
+        ctx.lineTo(ann.points[i].x * scale, ann.points[i].y * scale)
+      }
+      ctx.stroke()
+    } else if (ann.type === 'image' && ann.dataUrl) {
+      await new Promise((resolve) => {
+        const img = new window.Image()
+        img.onload = () => {
+          ctx.drawImage(img, x, y, w, h)
+          resolve()
+        }
+        img.onerror = resolve
+        img.src = ann.dataUrl
+      })
     }
     ctx.restore()
   }
@@ -580,7 +571,7 @@ async function exportVisualPdf(originalArrayBuffer, editLayers, pageCount, pageB
       for (const block of layer.texts || []) {
         drawVisualText(ctx, block, coordScale)
       }
-      drawVisualAnnotations(ctx, layer.annotations, coordScale)
+      await drawVisualAnnotations(ctx, layer.annotations, coordScale)
 
       const pngBytes = await canvasToPngBytes(canvas)
       const png = await out.embedPng(pngBytes)
@@ -602,11 +593,10 @@ async function exportVisualPdf(originalArrayBuffer, editLayers, pageCount, pageB
   }
 }
 
-// ─── Main export ──────────────────────────────────────────────────────────
 async function exportVectorPdf(originalArrayBuffer, editLayers, pageCount, pageBgs, blockBgs) {
-  const pdfDoc    = await PDFDocument.load(originalArrayBuffer, { ignoreEncryption: true })
+  const pdfDoc = await PDFDocument.load(originalArrayBuffer, { ignoreEncryption: true })
   pdfDoc.registerFontkit(fontkit)
-  const pages     = pdfDoc.getPages()
+  const pages = pdfDoc.getPages()
   const fontCache = {}
 
   async function getFont(block, pageNum, previewText = '') {
@@ -624,8 +614,6 @@ async function exportVectorPdf(originalArrayBuffer, editLayers, pageCount, pageB
           fontCache[embeddedKey] = await pdfDoc.embedFont(embedded.bytes, { subset: true })
         }
 
-        // Verify this edited string can actually be encoded by the font. Many
-        // PDFs carry subset fonts that only contain the original glyphs.
         if (previewText) {
           if (!fontSupportsText(fontCache[embeddedKey], previewText)) {
             throw new Error('Embedded font subset cannot render replacement text')
@@ -647,18 +635,14 @@ async function exportVectorPdf(originalArrayBuffer, editLayers, pageCount, pageB
   for (let i = 0; i < pageCount; i++) {
     const layer = editLayers[i + 1]
     if (!layer) continue
-    const page  = pages[i]
-    if (!page)  continue
+    const page = pages[i]
+    if (!page) continue
     const { width: pageW, height: pageH } = page.getSize()
 
-    // Page background colour for whiteout rect
     const bgRgb = pageBgs?.[i + 1]
-      ? parseRgbString(pageBgs[i + 1].replace('rgb(','').replace(')',''))
-      : rgb(1,1,1)
+      ? parseRgbString(pageBgs[i + 1].replace('rgb(', '').replace(')', ''))
+      : rgb(1, 1, 1)
 
-    // 1. Whiteout all edited original positions
-    // Prefer each block's own locally-sampled color (matters on watermarks,
-    // seals, or any non-flat region) over the single flat page-wide color.
     for (const block of (layer.texts || [])) {
       if (!block.isEdited) continue
       const localBgStr = blockBgs?.[i + 1]?.[block.id]
@@ -668,47 +652,60 @@ async function exportVectorPdf(originalArrayBuffer, editLayers, pageCount, pageB
       whiteoutBlock(page, block, pageH, blockRgb)
     }
 
-    // 2. Draw replacement + new text
     for (const block of (layer.texts || [])) {
       if (!block.str?.trim()) continue
-      const safe  = sanitize(block.str)
-      if (!safe)  continue
+      const safe = sanitize(block.str)
+      if (!safe) continue
 
-      const font  = await getFont(block, i + 1, safe)
+      const font = await getFont(block, i + 1, safe)
       const color = hexToRgb(block.color || '#000000')
       const { x, y, size } = canvasToPdf(block.x, block.y, block.fontSize, pageH, block.baselineOffset)
       const drawOptions = { x, y, size, font, color }
 
-      // Skip items that landed off-page (clip with small margin)
       if (x < -20 || x > pageW + 20 || y < -20 || y > pageH + 20) continue
 
       try {
         drawFittedText(page, safe, drawOptions, block)
       } catch {
-        // Last resort: plain Helvetica
         try {
           const hf = fontCache[StandardFonts.Helvetica]
             || (fontCache[StandardFonts.Helvetica] = await pdfDoc.embedFont(StandardFonts.Helvetica))
-          const fallbackOptions = { ...drawOptions, font: hf }
-          drawFittedText(page, safe, fallbackOptions, block)
-        } catch (_) { /* skip truly un-renderable blocks */ }
+          drawFittedText(page, safe, { ...drawOptions, font: hf }, block)
+        } catch (_) {}
       }
     }
 
-    // 3. Annotations (highlight / redact / shape)
     for (const ann of (layer.annotations || [])) {
-      const ax = ann.x / BASE_SCALE
-      const aw = ann.width  / BASE_SCALE
-      const ah = ann.height / BASE_SCALE
-      const ay = pageH - (ann.y / BASE_SCALE) - ah
+      const ax = (ann.x || 0) / BASE_SCALE
+      const aw = (ann.width || 0) / BASE_SCALE
+      const ah = (ann.height || 0) / BASE_SCALE
+      const ay = pageH - ((ann.y || 0) / BASE_SCALE) - ah
 
       if (ann.type === 'highlight') {
-        page.drawRectangle({ x:ax, y:ay, width:aw, height:ah, color:rgb(1,0.92,0.15), opacity:0.4 })
+        page.drawRectangle({ x: ax, y: ay, width: aw, height: ah, color: rgb(1, 0.92, 0.15), opacity: 0.4 })
       } else if (ann.type === 'redact') {
-        page.drawRectangle({ x:ax, y:ay, width:aw, height:ah, color:rgb(0,0,0) })
+        page.drawRectangle({ x: ax, y: ay, width: aw, height: ah, color: rgb(0, 0, 0) })
       } else if (ann.type === 'rect') {
-        page.drawRectangle({ x:ax, y:ay, width:aw, height:ah,
-          borderColor:hexToRgb(ann.color||'#e84545'), borderWidth:1.5, opacity:0 })
+        page.drawRectangle({
+          x: ax, y: ay, width: aw, height: ah,
+          borderColor: hexToRgb(ann.color || '#EA580C'), borderWidth: 1.5, opacity: 0,
+        })
+      } else if (ann.type === 'path' && ann.points?.length > 1) {
+        const c = hexToRgb(ann.color || '#EA580C')
+        for (let k = 1; k < ann.points.length; k++) {
+          const p0 = ann.points[k - 1]
+          const p1 = ann.points[k]
+          page.drawLine({
+            start: { x: p0.x / BASE_SCALE, y: pageH - p0.y / BASE_SCALE },
+            end: { x: p1.x / BASE_SCALE, y: pageH - p1.y / BASE_SCALE },
+            thickness: (ann.strokeWidth || 2.5) / BASE_SCALE,
+            color: c,
+          })
+        }
+      } else if (ann.type === 'image' && ann.dataUrl) {
+        const imgBytes = await fetch(ann.dataUrl).then((r) => r.arrayBuffer())
+        const img = await pdfDoc.embedPng(imgBytes)
+        page.drawImage(img, { x: ax, y: ay, width: aw, height: ah })
       }
     }
   }
@@ -725,7 +722,6 @@ export async function exportPdf(originalArrayBuffer, editLayers, pageCount, page
   }
 }
 
-// ─── Standalone tool functions ─────────────────────────────────────────────
 export async function mergePdfs(arrayBuffers) {
   const merged = await PDFDocument.create()
   for (const buf of arrayBuffers) {
@@ -737,13 +733,13 @@ export async function mergePdfs(arrayBuffers) {
 }
 
 export async function splitPdf(arrayBuffer, ranges) {
-  const src   = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
+  const src = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
   const total = src.getPageCount()
-  const out   = []
+  const out = []
   for (const range of ranges) {
-    const doc     = await PDFDocument.create()
+    const doc = await PDFDocument.create()
     const indices = []
-    for (let i = range.from-1; i < range.to && i < total; i++) indices.push(i)
+    for (let i = range.from - 1; i < range.to && i < total; i++) indices.push(i)
     if (!indices.length) continue
     ;(await doc.copyPages(src, indices)).forEach(p => doc.addPage(p))
     out.push(await doc.save())
@@ -752,51 +748,51 @@ export async function splitPdf(arrayBuffer, ranges) {
 }
 
 export async function extractPages(arrayBuffer, pageNums) {
-  const src     = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
-  const doc     = await PDFDocument.create()
-  const total   = src.getPageCount()
-  const indices = [...new Set(pageNums.map(n=>n-1))]
-    .filter(i=>i>=0&&i<total).sort((a,b)=>a-b)
+  const src = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
+  const doc = await PDFDocument.create()
+  const total = src.getPageCount()
+  const indices = [...new Set(pageNums.map(n => n - 1))]
+    .filter(i => i >= 0 && i < total).sort((a, b) => a - b)
   ;(await doc.copyPages(src, indices)).forEach(p => doc.addPage(p))
   return await doc.save()
 }
 
 export async function rotatePdf(arrayBuffer, pageNum, angle) {
-  const doc  = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
-  const page = doc.getPages()[pageNum-1]
-  if (page) page.setRotation(degrees((page.getRotation().angle+angle)%360))
+  const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
+  const page = doc.getPages()[pageNum - 1]
+  if (page) page.setRotation(degrees((page.getRotation().angle + angle) % 360))
   return await doc.save()
 }
 
 export async function rotateAllPages(arrayBuffer, angle) {
   const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
-  doc.getPages().forEach(p => p.setRotation(degrees((p.getRotation().angle+angle)%360)))
+  doc.getPages().forEach(p => p.setRotation(degrees((p.getRotation().angle + angle) % 360)))
   return await doc.save()
 }
 
 export async function removePageFromPdf(arrayBuffer, pageNum) {
   const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
-  if (doc.getPageCount()<=1) throw new Error('Cannot remove the only page')
-  doc.removePage(pageNum-1)
+  if (doc.getPageCount() <= 1) throw new Error('Cannot remove the only page')
+  doc.removePage(pageNum - 1)
   return await doc.save()
 }
 
 export async function addPageToPdf(arrayBuffer, position) {
   const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
-  doc.insertPage(position, [595.28,841.89])
+  doc.insertPage(position, [595.28, 841.89])
   return await doc.save()
 }
 
 export async function reorderPages(arrayBuffer, newOrder) {
   const src = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true })
   const doc = await PDFDocument.create()
-  ;(await doc.copyPages(src, newOrder.map(n=>n-1))).forEach(p => doc.addPage(p))
+  ;(await doc.copyPages(src, newOrder.map(n => n - 1))).forEach(p => doc.addPage(p))
   return await doc.save()
 }
 
 export async function compressPdf(arrayBuffer) {
-  const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption:true, updateMetadata:false })
-  return await doc.save({ useObjectStreams:true, addDefaultPage:false })
+  const doc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true, updateMetadata: false })
+  return await doc.save({ useObjectStreams: true, addDefaultPage: false })
 }
 
 function canvasToJpegBytes(canvas, quality) {
@@ -880,12 +876,7 @@ async function rasterCompressAttempt(arrayBuffer, scale, quality, onProgress, at
 }
 
 export async function compressPdfToTarget(arrayBuffer, options = {}) {
-  const {
-    targetBytes,
-    preset = 'balanced',
-    onProgress,
-  } = options
-
+  const { targetBytes, preset = 'balanced', onProgress } = options
   const originalBytes = arrayBuffer.byteLength
   if (!targetBytes || targetBytes <= 0) {
     const bytes = await compressPdf(arrayBuffer)
@@ -1009,9 +1000,11 @@ export async function addWatermark(input, textOrOptions, maybeOptions = {}) {
 }
 
 export function downloadBytes(bytes, filename) {
-  const blob = new Blob([bytes], { type:'application/pdf' })
-  const url  = URL.createObjectURL(blob)
-  const a    = document.createElement('a')
-  a.href=url; a.download=filename; a.click()
-  setTimeout(()=>URL.revokeObjectURL(url), 1000)
+  const blob = new Blob([bytes], { type: 'application/pdf' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
