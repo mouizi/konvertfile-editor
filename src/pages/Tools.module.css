@@ -864,7 +864,7 @@
 @media (max-width: 720px) {
   /* The sidebar tool-list duplicates the card grid shown when no tool is
      selected, and has no room next to .content on a phone screen. Hide it
-     entirely on mobile — card grid (with full-width back button) replaces
+     entirely on mobile - card grid (with full-width back button) replaces
      its navigation role. */
   .sidebar { display: none; }
 

@@ -76,7 +76,7 @@ export function classifyFont(rawName) {
     return { family: 'Courier', bold, italic, css: '"Courier New", Courier, monospace' }
   }
 
-  // ── 3. Arial — must be explicit before the broad sans-serif catch ─────────
+  // ── 3. Arial - must be explicit before the broad sans-serif catch ─────────
   if (/^arial/i.test(n)) {
     return { family: 'Helvetica', bold, italic, css: 'Arial, "Noto Sans", Helvetica, sans-serif' }
   }
@@ -385,7 +385,7 @@ export async function extractTextItems(pageNum) {
       // Heuristic: if this font is used at large sizes, it's likely a heading font
       // We can't determine bold/italic without the name, but we preserve the internal ID
       // so classifyFont can return a neutral sans-serif fallback
-      inferredBold = maxSize > 16  // large font used — probably bold heading
+      inferredBold = maxSize > 16  // large font used - probably bold heading
     }
 
     const fontInfo = classifyFont(realName || internalId || '')

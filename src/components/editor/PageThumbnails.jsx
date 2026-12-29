@@ -89,7 +89,7 @@ export default function PageThumbnails() {
   const handleDelete = async () => {
     if (!file || !contextMenu) return
     if (pageCount <= 1) {
-      toast.error('Cannot delete the only page — click × next to Open PDF to close this file.')
+      toast.error('Cannot delete the only page - click × next to Open PDF to close this file.')
       closeMenu()
       return
     }

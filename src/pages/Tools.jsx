@@ -215,7 +215,7 @@ function MergeTool() {
   }
 
   return (
-    <ToolShell title="Merge PDFs" desc="Combine multiple PDFs into one file. Add them below — order matters.">
+    <ToolShell title="Merge PDFs" desc="Combine multiple PDFs into one file. Add them below - order matters.">
       <div {...getRootProps()} className={`${styles.dropArea} ${isDragActive ? styles.dropActive : ''}`}>
         <input {...getInputProps()} />
         <Upload size={28} /><span>{isDragActive ? 'Drop!' : 'Drop PDFs here or click to add more'}</span>
@@ -1279,14 +1279,14 @@ function OcrTool() {
       const a    = document.createElement('a')
       a.href = url; a.download = file.name.replace('.pdf','') + '-ocr.txt'; a.click()
       URL.revokeObjectURL(url)
-      toast.success(`OCR complete — ${total} pages`, { id: tid })
+      toast.success(`OCR complete - ${total} pages`, { id: tid })
     } catch (e) { toast.error('OCR failed: ' + e.message, { id: tid }) }
     setBusy(false)
     setProgress(0)
   }
 
   return (
-    <ToolShell title="OCR Scanner" desc="Extract text from scanned or image-based PDFs using Tesseract.js — runs 100% offline.">
+    <ToolShell title="OCR Scanner" desc="Extract text from scanned or image-based PDFs using Tesseract.js - runs 100% offline.">
       <FileDropper file={file} onFile={setFile} onClear={() => setFile(null)} />
       {busy && (
         <div className={styles.progressBar}>
@@ -1405,7 +1405,7 @@ function RedactTool() {
 function EditTool() {
   const navigate = useNavigate()
   return (
-    <ToolShell title="Edit PDF" desc="Full in-browser PDF editor — edit text, add annotations, sign, and more.">
+    <ToolShell title="Edit PDF" desc="Full in-browser PDF editor - edit text, add annotations, sign, and more.">
       <ActionBtn onClick={() => navigate('/editor')} icon={Edit3}>Open PDF Editor →</ActionBtn>
     </ToolShell>
   )

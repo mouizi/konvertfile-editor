@@ -1,4 +1,4 @@
-/* KonvertFile Editor — Light + Burnt Orange Design System */
+/* KonvertFile Editor - Light + Burnt Orange Design System */
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -9,7 +9,7 @@
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-mono: 'DM Mono', monospace;
 
-  /* Core palette — clean light zinc/stone theme */
+  /* Core palette - clean light zinc/stone theme */
   --ink-950: #F5F5F3;
   --ink-900: #FFFFFF;
   --ink-800: #FFFFFF;
@@ -23,7 +23,7 @@
   --ink-50:  #18181B;
   --ink-0:   #FFFFFF;
 
-  /* Accent — KonvertFile Burnt Orange */
+  /* Accent - KonvertFile Burnt Orange */
   --accent:     #EA580C;
   --accent-dim: #C2410C;
   --accent-bg:  rgba(234, 88, 12, 0.08);

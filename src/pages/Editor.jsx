@@ -128,7 +128,7 @@ export default function Editor() {
             <div className={styles.emptyContent}>
               <h1 className={styles.emptyTitle}>Free In-Place PDF Text Editor</h1>
               <p className={styles.emptySub}>
-                Click existing PDF text to edit it like Word, find &amp; replace, reorder pages, or redact — processed 100% in your browser.
+                Click existing PDF text to edit it like Word, find &amp; replace, reorder pages, or redact - processed 100% in your browser.
               </p>
               <DropZone />
             </div>
@@ -138,7 +138,7 @@ export default function Editor() {
               <section className={styles.seoCard}>
                 <h2>How can I edit existing text in a PDF without paying?</h2>
                 <p>
-                  KonvertFile PDF Editor runs completely inside your browser, detecting embedded PDF fonts and sizes so you can double-click any existing line to rewrite or delete it, use Find &amp; Replace across all pages, reorder pages, or run local OCR—with zero watermarks, zero uploads, and no credit card required.
+                  KonvertFile PDF Editor runs completely inside your browser, detecting embedded PDF fonts and sizes so you can double-click any existing line to rewrite or delete it, use Find &amp; Replace across all pages, reorder pages, or run local OCR-with zero watermarks, zero uploads, and no credit card required.
                 </p>
               </section>
 
@@ -231,7 +231,7 @@ export default function Editor() {
 
           <span className={styles.statusRight}>
             <span className={styles.privacyDot} />
-            <span className={styles.statusRightText}>Processed locally — never uploaded</span>
+            <span className={styles.statusRightText}>Processed locally - never uploaded</span>
           </span>
         </div>
       )}

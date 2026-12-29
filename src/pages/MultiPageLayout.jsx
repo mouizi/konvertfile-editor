@@ -264,7 +264,7 @@ export default function MultiPageLayout() {
           <div className={styles.previewFooter}>
             <div className={styles.sheetNav}>
               <button type="button" aria-label="Previous output sheet" onClick={() => setSheetIndex((v) => Math.max(0, v - 1))} disabled={!file || sheetIndex === 0}><ChevronLeft size={16} /></button>
-              <span>Sheet <strong>{file ? Math.min(sheetIndex + 1, Math.max(count, 1)) : '—'}</strong> of {file ? count : '—'}</span>
+              <span>Sheet <strong>{file ? Math.min(sheetIndex + 1, Math.max(count, 1)) : '-'}</strong> of {file ? count : '-'}</span>
               <button type="button" aria-label="Next output sheet" onClick={() => setSheetIndex((v) => Math.min(count - 1, v + 1))} disabled={!file || sheetIndex >= count - 1}><ChevronRight size={16} /></button>
             </div>
             <span className={styles.sheetDimensions}>{dimensions ? Math.round(dimensions.width / MM_TO_PT) + ' × ' + Math.round(dimensions.height / MM_TO_PT) + ' mm' : 'A4 · Portrait'}</span>

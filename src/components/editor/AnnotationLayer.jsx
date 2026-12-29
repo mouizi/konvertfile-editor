@@ -259,7 +259,7 @@ export default function AnnotationLayer({ pageNum, pageSize, activeTool }) {
     setTypedSig('')
     setSelectedAnnId(id)
     setActiveTool('select')
-    toast.success('Signature added — drag to move or resize')
+    toast.success('Signature added - drag to move or resize')
   }
 
   const annotations = editLayers[pageNum]?.annotations || []

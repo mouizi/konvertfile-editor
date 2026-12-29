@@ -1019,8 +1019,8 @@ export default function ImageToPdf() {
                   <ChevronLeft size={16} />
                 </button>
                 <span>
-                  Page <strong>{images.length ? Math.min(pageIndex + 1, Math.max(totalPages, 1)) : '—'}</strong> of{' '}
-                  {images.length ? totalPages : '—'}
+                  Page <strong>{images.length ? Math.min(pageIndex + 1, Math.max(totalPages, 1)) : '-'}</strong> of{' '}
+                  {images.length ? totalPages : '-'}
                 </span>
                 <button
                   type="button"
@@ -1239,7 +1239,7 @@ export default function ImageToPdf() {
                   <h3>Margins</h3>
                   <span className={styles.valueBadge}>
                     {settings.marginPreset === 'custom'
-                      ? `${settings.customMarginMm === '' ? '—' : settings.customMarginMm} mm`
+                      ? `${settings.customMarginMm === '' ? '-' : settings.customMarginMm} mm`
                       : `${MARGIN_PRESETS.find((m) => m.id === settings.marginPreset)?.mm ?? 0} mm`}
                   </span>
                 </div>

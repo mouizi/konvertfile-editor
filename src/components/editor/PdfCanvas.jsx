@@ -32,7 +32,7 @@ export default function PdfCanvas() {
   const [textItems,   setTextItems]   = useState([])
   const [pageBg,      setPageBgLocal] = useState('white')
   const [canvasVersion, setCanvasVersion] = useState(0)
-  // Per-block editing state — lifted here so context toolbar can trigger edit
+  // Per-block editing state - lifted here so context toolbar can trigger edit
   const [editingId,   setEditingId]   = useState(null)
 
   const setPageBg = (bg) => { setPageBgLocal(bg); storeSetPageBg(currentPage, bg) }
@@ -46,7 +46,7 @@ export default function PdfCanvas() {
     renderPage(currentPage, zoom)
       .then(({ canvas, width, height }) => {
         if (id !== renderIdRef.current) return
-        // baseW/baseH are the BASE_SCALE (zoom-independent) page dimensions —
+        // baseW/baseH are the BASE_SCALE (zoom-independent) page dimensions -
         // same value used for .pageContainer's un-transformed width/height.
         const baseW = width  / zoom
         const baseH = height / zoom
@@ -54,12 +54,12 @@ export default function PdfCanvas() {
 
         const el = canvasRef.current
         if (!el) return
-        // Bitmap stays high-res (BASE_SCALE * zoom * dpr) for crisp rendering —
+        // Bitmap stays high-res (BASE_SCALE * zoom * dpr) for crisp rendering -
         // but CSS display size must equal baseW/baseH, NOT width/height.
         // .pageContainer (canvas's parent) applies `transform: scale(zoom)`
         // already. Sizing the canvas itself at the zoom-multiplied `width`/
         // `height` here would scale it down TWICE (once via its own smaller
-        // CSS size, once via the ancestor's transform) — at zoom=1 the two
+        // CSS size, once via the ancestor's transform) - at zoom=1 the two
         // bugs cancel out and it looks fine, which is why this only became
         // visible once non-100% zoom (mobile auto-fit) was introduced.
         el.width  = canvas.width
@@ -137,7 +137,7 @@ export default function PdfCanvas() {
     setEditingId(newBlock.id)
   }, [activeTool, currentPage, zoom, addTextBlock, setSelectedElement])
 
-  // ── Local background sampler — each TextBlock calls this to get the
+  // ── Local background sampler - each TextBlock calls this to get the
   //    exact background color from the canvas at its own position.
   //    Scale = zoom * dpr (text coords are already in BASE_SCALE space). ──
   const getLocalBg = useCallback((x, y, w, h) => {
@@ -179,7 +179,7 @@ export default function PdfCanvas() {
   const scaledH = baseSize.height * zoom
   const layer   = getLayer(currentPage)
 
-  // IDs that have committed edits — hide originals for those
+  // IDs that have committed edits - hide originals for those
   const editedOriginalIds = new Set(
     (layer.texts || [])
       .filter(t => t.isEdited && t.originalId)
@@ -300,11 +300,11 @@ export default function PdfCanvas() {
           />
         </div>
 
-        {/* Context toolbar — deliberately rendered OUTSIDE the transform:scale(zoom)
+        {/* Context toolbar - deliberately rendered OUTSIDE the transform:scale(zoom)
             container above. Buttons need a fixed, comfortable touch-target size
             on screen at every zoom level; if rendered inside the scaled container,
             a 40px button at 38% zoom would only occupy ~15px on screen (this was
-            the actual bug — the toolbar WAS sized correctly in source, it just got
+            the actual bug - the toolbar WAS sized correctly in source, it just got
             visually shrunk by the same transform that zooms the page). Position is
             converted to scaled (on-screen) coordinates manually instead. */}
         {selectedBlock && !isEditing && (

@@ -59,12 +59,12 @@ export default function PropertiesPanel() {
       {/* Document info */}
       <div className={styles.section}>
         <div className={styles.sectionTitle}><Info size={12} /> Document</div>
-        <div className={styles.row}><span className={styles.lbl}>Pages</span><span className={styles.val}>{pageCount || '—'}</span></div>
+        <div className={styles.row}><span className={styles.lbl}>Pages</span><span className={styles.val}>{pageCount || '-'}</span></div>
         <div className={styles.row}><span className={styles.lbl}>Edits</span><span className={styles.val}>{totalEdits}</span></div>
-        <div className={styles.row}><span className={styles.lbl}>File</span><span className={styles.val} style={{ fontSize: 10, maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fileName || '—'}</span></div>
+        <div className={styles.row}><span className={styles.lbl}>File</span><span className={styles.val} style={{ fontSize: 10, maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fileName || '-'}</span></div>
       </div>
 
-      {/* Selection properties — only when something is selected */}
+      {/* Selection properties - only when something is selected */}
       {selectedElement ? (
         <div className={styles.section}>
           <div className={styles.sectionTitle}><Layers size={12} /> Selection</div>
@@ -109,7 +109,7 @@ export default function PropertiesPanel() {
             />
           </div>
 
-          {/* Color — shows the DETECTED color from PDF */}
+          {/* Color - shows the DETECTED color from PDF */}
           <div className={styles.row}>
             <span className={styles.lbl}>Color</span>
             <div className={styles.colorRow}>
@@ -152,7 +152,7 @@ export default function PropertiesPanel() {
           <button className={styles.actionBtn} onClick={() => toast('Switch to Redact tool in toolbar, then drag over content', { icon: '🔲' })}>
             <EyeOff size={13} /> Redact content
           </button>
-          <button className={styles.actionBtn} onClick={() => toast('Password protection — use the Tools page', { icon: '🔒' })}>
+          <button className={styles.actionBtn} onClick={() => toast('Password protection - use the Tools page', { icon: '🔒' })}>
             <Lock size={13} /> Password protect
           </button>
         </div>
@@ -162,9 +162,9 @@ export default function PropertiesPanel() {
       <div className={styles.section}>
         <div className={styles.sectionTitle}>Export as</div>
         <div className={styles.actionList}>
-          <button className={styles.actionBtn} onClick={() => toast('DOCX export — v1.1', { icon: '📄' })}>📄 Word (.docx)</button>
-          <button className={styles.actionBtn} onClick={() => toast('Image export — v1.1', { icon: '🖼' })}>🖼 Images (PNG)</button>
-          <button className={styles.actionBtn} onClick={() => toast('Plain text export — v1.1', { icon: '📋' })}>📋 Plain text</button>
+          <button className={styles.actionBtn} onClick={() => toast('DOCX export - v1.1', { icon: '📄' })}>📄 Word (.docx)</button>
+          <button className={styles.actionBtn} onClick={() => toast('Image export - v1.1', { icon: '🖼' })}>🖼 Images (PNG)</button>
+          <button className={styles.actionBtn} onClick={() => toast('Plain text export - v1.1', { icon: '📋' })}>📋 Plain text</button>
         </div>
       </div>
 

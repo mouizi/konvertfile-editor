@@ -143,7 +143,7 @@ export default function EditorToolbar() {
         dataUrl,
       })
       setActiveTool('select')
-      toast.success('Image added — drag to move or resize')
+      toast.success('Image added - drag to move or resize')
     } catch {
       toast.error('Could not load image')
     }

@@ -54,7 +54,7 @@ export default function DropZone({ compact = false }) {
       </div>
       <div className={styles.note}>
         <AlertCircle size={12} />
-        Files are processed entirely in your browser — never uploaded anywhere
+        Files are processed entirely in your browser - never uploaded anywhere
       </div>
       <div className={styles.formats}>
         <span>PDF</span>
